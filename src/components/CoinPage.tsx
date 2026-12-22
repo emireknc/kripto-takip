@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { fundingHours, loadFunding, multipliedContract, type Funding } from "@/lib/binance/api";
 import { FUTURES_MARKET, openStream } from "@/lib/binance/ws";
 import { countdown, percent, price } from "@/lib/format";
@@ -10,7 +10,8 @@ import { TIMEFRAMES, type Coin, type Timeframe } from "@/lib/types";
 import { useAnalysis } from "@/state/analyses";
 import { coins, putTickers, untilDone, useTicker } from "@/state/market";
 import { recordVisit, setSetting, settings, type Settings } from "@/state/settings";
-import { Chart, EMA_COLORS } from "./Chart";
+import { BAND_COLOR, Chart, EMA_COLORS, VWAP_COLOR } from "./Chart";
+import { DrawingBar, DrawingOptions, DrawingRail } from "./DrawingToolbar";
 import type { Overlay } from "./chartPrimitives";
 import { liquidationZones } from "@/lib/liquidation";
 import { AlertsPanel } from "./Alerts";
@@ -99,7 +100,7 @@ function FundingStats({ coin }: { coin: Coin }) {
 }
 
 const TOGGLES: {
-  key: keyof Settings & ("ema20" | "ema50" | "ema200" | "rsi" | "macd" | "levels" | "zones");
+  key: { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
   label: string;
   color?: string;
   futuresOnly?: boolean;
@@ -107,8 +108,11 @@ const TOGGLES: {
   { key: "ema20", label: "EMA 20", color: EMA_COLORS.ema20 },
   { key: "ema50", label: "EMA 50", color: EMA_COLORS.ema50 },
   { key: "ema200", label: "EMA 200", color: EMA_COLORS.ema200 },
+  { key: "bollinger", label: "Bollinger", color: BAND_COLOR },
+  { key: "vwap", label: "VWAP", color: VWAP_COLOR },
   { key: "rsi", label: "RSI" },
   { key: "macd", label: "MACD" },
+  { key: "logScale", label: "Log ölçek" },
   { key: "levels", label: "Destek/direnç" },
   { key: "zones", label: "Likidasyon (tahmini)", futuresOnly: true },
 ];
@@ -134,6 +138,8 @@ function CoinView({ coin }: { coin: Coin }) {
   const { data } = entry;
   const t = useTicker(coin.id);
   const prefs = useStore(settings);
+  const [full, setFull] = useState(false);
+  const screenshotRef = useRef<(() => void) | null>(null);
 
   const seenDirection = data?.tf === "15m" ? data.score.direction : undefined;
   useEffect(() => {
@@ -180,7 +186,13 @@ function CoinView({ coin }: { coin: Coin }) {
 
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
         <div className="min-w-0 space-y-3">
-          <section className="overflow-hidden rounded-lg border border-line bg-panel">
+          <section
+            className={
+              full
+                ? "fixed inset-0 z-50 mb-0! flex flex-col overflow-y-auto bg-panel"
+                : "overflow-hidden rounded-lg border border-line bg-panel"
+            }
+          >
             <div className="flex flex-wrap items-center gap-x-4 border-b border-line px-1 py-1">
               <div role="group" aria-label="Zaman dilimi" className="flex">
                 {TIMEFRAMES.map((x) => (
@@ -189,13 +201,13 @@ function CoinView({ coin }: { coin: Coin }) {
                   </button>
                 ))}
               </div>
-              <div role="group" aria-label="Göstergeler" className="flex flex-wrap">
+              <div role="group" aria-label="Göstergeler" className="flex max-w-full overflow-x-auto sm:flex-wrap">
                 {TOGGLES.filter((x) => !x.futuresOnly || coin.market === "futures").map(({ key, label, color }) => (
                   <button
                     key={key}
                     aria-pressed={prefs[key]}
                     onClick={() => setSetting(key, !prefs[key])}
-                    className="chip flex items-center gap-1.5"
+                    className="chip flex shrink-0 items-center gap-1.5 whitespace-nowrap"
                   >
                     {color && <span className="h-0.5 w-3" style={{ background: color, opacity: prefs[key] ? 1 : 0.4 }} />}
                     {label}
@@ -203,14 +215,30 @@ function CoinView({ coin }: { coin: Coin }) {
                 ))}
               </div>
             </div>
-            <Chart
-              key={tf}
-              coin={coin}
-              tf={tf}
-              toggles={prefs}
-              overlay={overlay}
-              onPrice={(p) => t && putTickers([[coin.id, { ...t, price: p }]])}
-            />
+            <DrawingBar coinId={coin.id}>
+              <button onClick={() => screenshotRef.current?.()} className="chip">
+                Resim kaydet
+              </button>
+              <button aria-pressed={full} onClick={() => setFull(!full)} className="chip">
+                {full ? "Tam ekrandan çık" : "Tam ekran"}
+              </button>
+            </DrawingBar>
+            <div className={`flex ${full ? "min-h-80 flex-1" : ""}`}>
+              <DrawingRail />
+              <div className="relative flex min-w-0 flex-1">
+                <Chart
+                  key={tf}
+                  coin={coin}
+                  tf={tf}
+                  toggles={prefs}
+                  overlay={overlay}
+                  screenshotRef={screenshotRef}
+                  className={full ? "min-w-0 flex-1" : "h-[56vh] min-h-80 min-w-0 flex-1 lg:h-[680px]"}
+                  onPrice={(p) => t && putTickers([[coin.id, { ...t, price: p }]])}
+                />
+                <DrawingOptions coinId={coin.id} />
+              </div>
+            </div>
             <p className="border-t border-line px-3 py-2 text-xs text-muted">
               Veri: Binance {coin.market === "futures" ? "USDT-M vadeli" : "spot"} piyasası, canlı. Grafik aracı: TradingView
               Lightweight Charts. Saatler Türkiye saatidir.

@@ -7,27 +7,32 @@ import {
   HistogramSeries,
   LineSeries,
   LineStyle,
+  PriceScaleMode,
   type IChartApi,
   type IPriceLine,
   type ISeriesApi,
   type UTCTimestamp,
 } from "lightweight-charts";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { loadKlines } from "@/lib/binance/api";
 import { FUTURES_MARKET, openStream, SPOT } from "@/lib/binance/ws";
-import { ema, macd, rsi } from "@/lib/indicators";
+import { bollinger, ema, macd, rsi, vwap } from "@/lib/indicators";
 import { INTERVAL_MS, type Candle, type Coin, type Timeframe } from "@/lib/types";
 import { untilDone } from "@/state/market";
 import type { Settings } from "@/state/settings";
+import { DrawingLayer } from "./drawingLayer";
 import { OverlayPrimitive, type Overlay } from "./chartPrimitives";
 
 const UP = "#2ebd85";
 const DOWN = "#f6465d";
 export const EMA_COLORS = { ema20: "#f0b04a", ema50: "#6ea8fe", ema200: "#c792ea" } as const;
+export const BAND_COLOR = "#3fc1c9";
+export const VWAP_COLOR = "#dde3ec";
 const CANDLES = 1000;
+const MAX_CANDLES = 12_000;
 
-type Toggles = Pick<Settings, "ema20" | "ema50" | "ema200" | "rsi" | "macd">;
-type LineKey = "ema20" | "ema50" | "ema200" | "rsi" | "macdLine" | "macdSignal";
+type Toggles = Pick<Settings, "ema20" | "ema50" | "ema200" | "rsi" | "macd" | "bollinger" | "vwap" | "logScale">;
+type LineKey = "ema20" | "ema50" | "ema200" | "rsi" | "macdLine" | "macdSignal" | "bbUpper" | "bbMiddle" | "bbLower" | "vwap";
 
 interface Parts {
   chart: IChartApi;
@@ -52,11 +57,14 @@ const chartTime = (t: number, tf: Timeframe) => ((t + (tf === "1d" ? 0 : 10_800_
 function computeLines(data: Candle[], on: Toggles): Partial<Record<LineKey | "histogram", number[]>> {
   const closes = data.map((c) => c.close);
   const m = on.macd ? macd(closes) : null;
+  const bb = on.bollinger ? bollinger(closes) : null;
   return {
     ...(on.ema20 && { ema20: ema(closes, 20) }),
     ...(on.ema50 && { ema50: ema(closes, 50) }),
     ...(on.ema200 && { ema200: ema(closes, 200) }),
     ...(on.rsi && { rsi: rsi(closes) }),
+    ...(bb && { bbUpper: bb.upper, bbMiddle: bb.middle, bbLower: bb.lower }),
+    ...(on.vwap && { vwap: vwap(data) }),
     ...(m && { macdLine: m.line, macdSignal: m.signal, histogram: m.histogram }),
   };
 }
@@ -67,12 +75,17 @@ export function Chart({
   toggles,
   overlay,
   onPrice,
+  screenshotRef,
+  className,
 }: {
   coin: Coin;
   tf: Timeframe;
   toggles: Toggles;
   overlay: Overlay;
   onPrice: (p: number) => void;
+  /** Filled with a function that saves the chart as an image. */
+  screenshotRef: RefObject<(() => void) | null>;
+  className: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const parts = useRef<Parts | null>(null);
@@ -158,23 +171,51 @@ export function Chart({
     chart.priceScale("volume").applyOptions({ scaleMargins: { top: 0.85, bottom: 0 } });
     const primitive = new OverlayPrimitive();
     candles.attachPrimitive(primitive);
+    const layer = new DrawingLayer({
+      chart,
+      series: candles,
+      box: box.current!,
+      candles: () => data.current,
+      step: INTERVAL_MS[tf],
+      decimals: coin.decimals,
+      coinId: coin.id,
+    });
+    screenshotRef.current = () => {
+      const link = document.createElement("a");
+      link.download = `${coin.id}-${tf}-${new Date().toISOString().slice(0, 16).replace(":", "")}.png`;
+      link.href = chart.takeScreenshot(true).toDataURL("image/png");
+      link.click();
+    };
     parts.current = { chart, candles, volume, overlay: primitive, lines: {}, priceLines: [] };
     return () => {
       parts.current = null;
+      screenshotRef.current = null;
+      layer.destroy();
       chart.remove();
     };
-  }, [coin, tf]);
+  }, [coin, tf, screenshotRef]);
 
   // Indicators on and off.
-  const { ema20, ema50, ema200, rsi: showRsi, macd: showMacd } = toggles;
+  const { ema20, ema50, ema200, rsi: showRsi, macd: showMacd, bollinger: showBands, vwap: showVwap, logScale } = toggles;
   useEffect(() => {
-    togglesRef.current = { ema20, ema50, ema200, rsi: showRsi, macd: showMacd };
+    togglesRef.current = { ema20, ema50, ema200, rsi: showRsi, macd: showMacd, bollinger: showBands, vwap: showVwap, logScale };
     const p = parts.current;
     if (!p) return;
     const quiet = { lineWidth: 1 as const, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false };
     if (ema20) p.lines.ema20 = p.chart.addSeries(LineSeries, { ...quiet, color: EMA_COLORS.ema20 });
     if (ema50) p.lines.ema50 = p.chart.addSeries(LineSeries, { ...quiet, color: EMA_COLORS.ema50 });
     if (ema200) p.lines.ema200 = p.chart.addSeries(LineSeries, { ...quiet, color: EMA_COLORS.ema200 });
+    if (showBands)
+      for (const key of ["bbUpper", "bbMiddle", "bbLower"] as const)
+        p.lines[key] = p.chart.addSeries(LineSeries, {
+          ...quiet,
+          color: BAND_COLOR,
+          lineStyle: key === "bbMiddle" ? LineStyle.Dotted : LineStyle.Solid,
+        });
+    if (showVwap && tf !== "1d")
+      p.lines.vwap = p.chart.addSeries(LineSeries, { ...quiet, color: VWAP_COLOR, lineStyle: LineStyle.Dashed });
+    // New panes copy this setting, so the log scale is set only after they exist.
+    p.chart.priceScale("right").applyOptions({ mode: PriceScaleMode.Normal });
     if (showRsi) {
       const pane = p.chart.addPane();
       pane.setStretchFactor(0.25);
@@ -199,6 +240,7 @@ export function Chart({
       p.lines.macdSignal = pane.addSeries(LineSeries, { ...quiet, color: "#f0b04a", priceFormat });
     }
     p.chart.panes()[0].setStretchFactor(1);
+    if (logScale) p.chart.priceScale("right").applyOptions({ mode: PriceScaleMode.Logarithmic });
     drawRef.current(false);
     return () => {
       if (parts.current !== p) return; // chart already removed
@@ -208,7 +250,7 @@ export function Chart({
       p.histogram = undefined;
       while (p.chart.panes().length > 1) p.chart.removePane(1);
     };
-  }, [coin, tf, ema20, ema50, ema200, showRsi, showMacd]);
+  }, [coin, tf, ema20, ema50, ema200, showRsi, showMacd, showBands, showVwap, logScale]);
 
   // History, then live updates.
   useEffect(() => {
@@ -224,7 +266,8 @@ export function Chart({
           const first = !data.current.length;
           // Live candles may have moved on while the request was running.
           const newer = data.current.filter((c) => c.time > (rows.at(-1)?.time ?? 0));
-          data.current = [...rows, ...newer];
+          const older = data.current.filter((c) => c.time < (rows[0]?.time ?? 0));
+          data.current = [...older, ...rows, ...newer];
           drawRef.current(false);
           if (first)
             parts.current?.chart.timeScale().setVisibleLogicalRange({
@@ -238,6 +281,31 @@ export function Chart({
       );
     };
     reload();
+
+    // Older candles when the visitor scrolls near the left edge.
+    let loadingOlder = false;
+    let noMore = false;
+    const timeScale = parts.current!.chart.timeScale();
+    const onRange = async (range: { from: number } | null) => {
+      const first = data.current[0];
+      if (!range || range.from > 30 || !first || loadingOlder || noMore || data.current.length >= MAX_CANDLES) return;
+      loadingOlder = true;
+      try {
+        const rows = await loadKlines(coin, tf, CANDLES, first.time - 1);
+        if (stopped) return;
+        noMore = rows.length < CANDLES;
+        // A reload may have replaced the list while this was running.
+        if (rows.length && data.current[0]?.time === first.time) {
+          data.current = [...rows, ...data.current];
+          drawRef.current(false);
+        }
+      } catch {
+        // Tried again on the next scroll.
+      } finally {
+        loadingOlder = false;
+      }
+    };
+    timeScale.subscribeVisibleLogicalRangeChange(onRange);
     const futures = coin.market === "futures";
     const close = openStream({
       name: "Grafik",
@@ -262,6 +330,7 @@ export function Chart({
       stopped = true;
       stopLoad();
       close();
+      if (parts.current) timeScale.unsubscribeVisibleLogicalRangeChange(onRange);
     };
   }, [coin, tf]);
 
@@ -280,7 +349,7 @@ export function Chart({
   }, [overlay, coin, tf]);
 
   return (
-    <div className="relative h-[56vh] min-h-80 lg:h-[640px]">
+    <div className={`relative ${className}`}>
       <div ref={box} className="absolute inset-0" />
       {state !== "ready" && (
         <div

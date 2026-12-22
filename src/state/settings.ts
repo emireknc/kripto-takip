@@ -16,6 +16,9 @@ export interface Settings {
   ema200: boolean;
   rsi: boolean;
   macd: boolean;
+  bollinger: boolean;
+  vwap: boolean;
+  logScale: boolean;
   levels: boolean;
   zones: boolean;
   /** Smallest liquidation shown in the feed, USDT. */
@@ -30,6 +33,9 @@ const DEFAULTS: Settings = {
   ema200: true,
   rsi: true,
   macd: false,
+  bollinger: false,
+  vwap: false,
+  logScale: false,
   levels: true,
   zones: true,
   minLiquidation: 0,

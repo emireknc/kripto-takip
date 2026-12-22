@@ -128,12 +128,12 @@ async function klines(coin: Coin, interval: Interval, limit: number, endTime?: n
 }
 
 /** Newest candles, oldest first; the last one is still forming. Pages backwards. */
-export async function loadKlines(coin: Coin, interval: Interval, count: number): Promise<Candle[]> {
+export async function loadKlines(coin: Coin, interval: Interval, count: number, before?: number): Promise<Candle[]> {
   const page = coin.market === "futures" ? 1500 : 1000;
   let out: Candle[] = [];
   while (out.length < count) {
     const limit = Math.min(page, count - out.length);
-    const rows = await klines(coin, interval, limit, out[0] ? out[0].time - 1 : undefined);
+    const rows = await klines(coin, interval, limit, out[0] ? out[0].time - 1 : before);
     out = [...rows, ...out];
     if (rows.length < limit) break;
   }

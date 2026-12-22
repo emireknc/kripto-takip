@@ -1,6 +1,6 @@
 import { AlertsPanel } from "@/components/Alerts";
 import { Calendar } from "@/components/Calendar";
-import { NewsPanel } from "@/components/News";
+import { DailyDigest, NewsPanel } from "@/components/News";
 import { Suggestions } from "@/components/Suggestions";
 import { Watchlist } from "@/components/Watchlist";
 
@@ -11,6 +11,7 @@ export default function Home() {
       <div className="min-w-0 space-y-3">
         <Watchlist />
         <Suggestions />
+        <DailyDigest />
         <NewsPanel />
       </div>
       <div className="space-y-3">

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ago } from "@/lib/format";
+import { summarizeDay } from "@/lib/news/digest";
 import { mentions } from "@/lib/news/match";
 import { googleTranslateUrl, QuotaError, toTurkish } from "@/lib/news/translate";
 import type { NewsItem, NewsResponse, Sentiment } from "@/lib/news/types";
@@ -146,6 +147,89 @@ export function NewsPanel({ base }: { base?: string }) {
           {data.failed.length > 0 && (
             <p className="border-t border-line p-3 text-xs text-warn">Şu an ulaşılamayan kaynaklar: {data.failed.join(", ")}</p>
           )}
+        </>
+      )}
+    </Panel>
+  );
+}
+
+/** What the last 24 hours of news were about and what that may mean. */
+export function DailyDigest() {
+  const { data, error } = useNews();
+  const now = useNow();
+  const ids = useStore(watchlist);
+  const { byId } = useStore(coins);
+  const [open, setOpen] = useState<string | null>(null);
+  const digest = useMemo(
+    () =>
+      data &&
+      now > 0 &&
+      summarizeDay(
+        data.items,
+        now,
+        ids.map((id) => byId.get(id)?.base ?? id.replace(/USDT$/, "")),
+      ),
+    [data, now, ids, byId],
+  );
+
+  return (
+    <Panel title="Günün haber özeti" note="son 24 saat, otomatik">
+      {error && <Message error>Haberler {data ? "güncellenemedi" : "yüklenemedi"}. Yeniden deneniyor.</Message>}
+      {!digest ? (
+        !error && <Message>Özet hazırlanıyor…</Message>
+      ) : !digest.total ? (
+        <Message>Son 24 saatte haber bulunamadı.</Message>
+      ) : (
+        <>
+          <div className="space-y-2 p-3">
+            <p>{digest.overview}</p>
+            <p className="flex flex-wrap gap-x-4 text-sm">
+              <span className="text-muted">{digest.total} haber</span>
+              <span className="text-up">{digest.counts.up} yükseliş</span>
+              <span className="text-down">{digest.counts.down} düşüş</span>
+              <span className="text-muted">{digest.counts.neutral} nötr</span>
+            </p>
+            {digest.coins.length > 0 && (
+              <p className="text-sm text-muted">
+                Listenden haberlerde geçenler:{" "}
+                {digest.coins
+                  .slice(0, 6)
+                  .map((c) => `${c.base} (${c.count})`)
+                  .join(", ")}
+              </p>
+            )}
+          </div>
+          <ul className="border-t border-line">
+            {digest.topics.map((t) => (
+              <li key={t.name} className="border-b border-line last:border-0">
+                <button
+                  onClick={() => setOpen(open === t.name ? null : t.name)}
+                  aria-expanded={open === t.name}
+                  className="w-full cursor-pointer p-3 text-left hover:bg-raised"
+                >
+                  <span className="flex flex-wrap items-baseline gap-x-3">
+                    <span className="font-semibold">{t.name}</span>
+                    <span className="text-xs text-muted">{t.count} haber</span>
+                    <span className={`text-xs font-semibold ${LABEL[t.mood][1]}`}>{LABEL[t.mood][0]}</span>
+                    <span className="ml-auto text-xs text-accent">
+                      {open === t.name ? "Haberleri gizle" : "Haberleri göster"}
+                    </span>
+                  </span>
+                  <span className="mt-1 block text-sm text-muted">{t.effect}</span>
+                </button>
+                {open === t.name && (
+                  <ul className="border-t border-line bg-bg">
+                    {t.headlines.map((n) => (
+                      <NewsRow key={n.url} item={n} tags={[]} now={now} />
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="border-t border-line p-3 text-xs text-muted">
+            Haber başlıklarından sabit kurallarla hazırlanır, tahmin niteliğindedir. Yatırım tavsiyesi değildir.
+          </p>
         </>
       )}
     </Panel>

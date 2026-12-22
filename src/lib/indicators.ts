@@ -63,6 +63,42 @@ export function macd(values: number[], fast = 12, slow = 26, signalPeriod = 9) {
   return { line, signal, histogram };
 }
 
+/** Middle SMA with bands `width` standard deviations away. */
+export function bollinger(values: number[], period = 20, width = 2) {
+  const middle = sma(values, period);
+  const deviation = middle.map((m, i) => {
+    if (Number.isNaN(m)) return NaN;
+    let sum = 0;
+    for (let j = i - period + 1; j <= i; j++) sum += (values[j] - m) ** 2;
+    return Math.sqrt(sum / period);
+  });
+  return {
+    middle,
+    upper: middle.map((m, i) => m + width * deviation[i]),
+    lower: middle.map((m, i) => m - width * deviation[i]),
+  };
+}
+
+/** Volume-weighted average price, restarting every UTC day like Binance's. */
+export function vwap(candles: Candle[]): number[] {
+  let day = -1;
+  let money = 0;
+  let volume = 0;
+  let complete = false;
+  return candles.map((c, i) => {
+    const d = Math.floor(c.time / 86_400_000);
+    if (d !== day) {
+      // A first day that starts mid-way would give a wrong average.
+      complete = i > 0 || c.time % 86_400_000 === 0;
+      day = d;
+      money = volume = 0;
+    }
+    money += ((c.high + c.low + c.close) / 3) * c.volume;
+    volume += c.volume;
+    return complete && volume > 0 ? money / volume : NaN;
+  });
+}
+
 /** Wilder's ATR. */
 export function atr(candles: Candle[], period = 14): number[] {
   const out = new Array<number>(candles.length).fill(NaN);

@@ -1,6 +1,6 @@
 # Kripto Takip
 
-A Turkish-language site for following Binance USDT pairs: live charts, a long/short score with reasons, liquidations, a risk calculator, news and price alerts. It only reads public data. It places no orders and never asks for API keys.
+A Turkish-language site for following Binance USDT pairs: live charts with drawing tools, a long/short score with reasons, liquidations, a risk calculator, news with a daily summary, and price alerts. It only reads public data. It places no orders and never asks for API keys.
 
 ## Setup
 
@@ -33,6 +33,9 @@ npx vercel --prod
 | `src/lib/` | Indicators, levels, score, backtest, liquidation maths, with tests |
 | `src/lib/binance/` | REST client (back-off, request limit) and WebSocket client (reconnect) |
 | `src/lib/news/sentiment.ts` | `analyzeSentiment()`: replace its body to connect an AI model |
+| `src/lib/news/digest.ts` | `summarizeDay()`: the daily summary; replace its body to connect an AI model |
+| `src/lib/drawings.ts` | Geometry of every drawing tool, shared by painting and clicking |
+| `src/components/drawingLayer.ts` | Paints drawings on the chart and handles mouse, touch and keyboard |
 | `src/state/` | Live prices, watchlist, analyses, liquidations, alerts |
 | `src/data/events.json` | Economic calendar, editable by hand |
 | `src/data/coinNames.json` | Coin names used to match news |
@@ -66,7 +69,9 @@ Each entry in `events.json` has a local `date` and `time` with its `timeZone`; t
 - Binance publishes at most one liquidation per coin per second, so totals are lower than reality. They reset when the page reloads.
 - Alerts work only while the site is open. Phones may pause background tabs. iPhone browsers support notifications only for sites added to the home screen, which this site is not set up for; alerts still show on the page.
 - Watchlist, alerts and settings stay in one browser and do not sync between devices.
-- The chart loads the last 1,000 candles and does not load older ones when scrolling back.
+- Scrolling back loads older candles, up to about 12,000 per timeframe.
+- Drawings are saved in the browser per coin and shown on every timeframe. Clearing the browser's site data deletes them, and they do not sync between devices. Undo works until the page is reloaded.
+- The daily summary groups headlines by keywords and attaches a fixed, general sentence about the possible effect. It does not understand the news and is not a forecast.
 - Suggestions follow the coins opened on this site in the last 7 days, not real trades: the site has no access to a Binance account. Only the 20 busiest futures coins are checked.
 - Coins with a futures market show futures only; there is no switch to their spot chart.
 - The risk calculator does not know the exact maintenance margin tier of each coin, because Binance requires an account for it. The rate can be edited.

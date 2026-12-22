@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atr, ema, macd, rsi, sma } from "./indicators";
+import { atr, bollinger, ema, macd, rsi, sma, vwap } from "./indicators";
 import { fromCloses } from "./testing";
 
 describe("indicators", () => {
@@ -37,6 +37,26 @@ describe("indicators", () => {
     expect(m.histogram[32]).toBeNaN();
     expect(m.histogram[33]).not.toBeNaN();
     expect(m.line.at(-1)!).toBeGreaterThan(m.signal.at(-1)!);
+  });
+
+  it("bollinger bands use the population deviation", () => {
+    const b = bollinger([2, 4, 4, 4, 5, 5, 7, 9], 8, 2);
+    expect([b.middle[7], b.upper[7], b.lower[7]]).toEqual([5, 9, 1]);
+    expect(b.upper[6]).toBeNaN();
+  });
+
+  it("vwap weighs by volume, restarts daily and skips a partial first day", () => {
+    const H12 = 43_200_000;
+    const c = [10, 20, 40].map((v, i) => ({
+      time: (i + 1) * H12,
+      closeTime: 0,
+      open: v,
+      high: v,
+      low: v,
+      close: v,
+      volume: i + 1,
+    }));
+    expect(vwap(c)).toEqual([NaN, 20, (20 * 2 + 40 * 3) / 5]);
   });
 
   it("atr includes gaps", () => {
