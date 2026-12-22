@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { connections } from "@/lib/binance/ws";
 import { useStore } from "@/lib/store";
-import { Search } from "./Search";
 
 function Connection() {
   const states = Object.entries(useStore(connections));
@@ -46,10 +45,7 @@ export function Header() {
             </Link>
           ))}
         </nav>
-        <div className="order-last w-full sm:order-none sm:ml-auto sm:w-80">
-          <Search />
-        </div>
-        <div className="ml-auto sm:ml-0">
+        <div className="ml-auto">
           <Connection />
         </div>
       </div>

@@ -1,6 +1,7 @@
 import { AlertsPanel } from "@/components/Alerts";
 import { Calendar } from "@/components/Calendar";
 import { NewsPanel } from "@/components/News";
+import { Suggestions } from "@/components/Suggestions";
 import { Watchlist } from "@/components/Watchlist";
 
 export default function Home() {
@@ -9,6 +10,7 @@ export default function Home() {
       <h1 className="sr-only">Kripto takip listesi</h1>
       <div className="min-w-0 space-y-3">
         <Watchlist />
+        <Suggestions />
         <NewsPanel />
       </div>
       <div className="space-y-3">

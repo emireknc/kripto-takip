@@ -53,10 +53,12 @@ export function Panel({
 }) {
   return (
     <section className={`rounded-lg border border-line bg-panel ${className}`}>
-      <header className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-3 py-2">
-        <h2 className="font-semibold">{title}</h2>
-        {note && <span className="text-xs text-muted">{note}</span>}
-        {action && <div className="ml-auto">{action}</div>}
+      <header className="flex min-h-11 items-center gap-2 border-b border-line px-3 py-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
+          <h2 className="font-semibold">{title}</h2>
+          {note && <span className="text-xs text-muted">{note}</span>}
+        </div>
+        {action && <div className="shrink-0">{action}</div>}
       </header>
       {children}
     </section>

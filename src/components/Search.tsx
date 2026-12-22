@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { price } from "@/lib/format";
 import { searchCoins } from "@/lib/search";
 import { useStore } from "@/lib/store";
@@ -27,13 +27,12 @@ export function WatchButton({ id, base }: { id: string; base: string }) {
   );
 }
 
-function Result({ coin, onPick }: { coin: Coin; onPick: () => void }) {
+function Result({ coin }: { coin: Coin }) {
   const t = useTicker(coin.id);
   return (
     <li className="flex items-center border-b border-line last:border-0">
       <Link
         href={`/coin/${encodeURIComponent(coin.id)}`}
-        onClick={onPick}
         className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-3 hover:bg-raised"
       >
         <span className="font-semibold">{coin.base}</span>
@@ -45,42 +44,28 @@ function Result({ coin, onPick }: { coin: Coin; onPick: () => void }) {
   );
 }
 
-export function Search() {
+/** Search box with results; stays open so several coins can be added in a row. */
+export function Search({ onClose }: { onClose: () => void }) {
   const { list, error } = useStore(coins);
   const [query, setQuery] = useState("");
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
   const results = useMemo(() => searchCoins(list, query, (id) => getTicker(id)?.volume ?? 0), [list, query]);
-  const close = () => {
-    setOpen(false);
-    setQuery("");
-  };
 
   return (
-    <div
-      ref={box}
-      className="relative"
-      onBlur={(e) => !box.current?.contains(e.relatedTarget) && setOpen(false)}
-      onKeyDown={(e) => e.key === "Escape" && close()}
-    >
-      <input
-        type="search"
-        value={query}
-        onChange={(e) => {
-          setQuery(e.target.value);
-          setOpen(true);
-        }}
-        onFocus={() => setOpen(true)}
-        placeholder="Coin ara: SOL, PEPE, BTC…"
-        aria-label="Coin ara"
-        autoComplete="off"
-        className="field text-base sm:text-sm"
-      />
-      {open && query.trim() && (
-        <div
-          tabIndex={-1}
-          className="absolute inset-x-0 top-full z-50 mt-1 max-h-[60vh] overflow-y-auto rounded-lg border border-line bg-panel shadow-xl"
-        >
+    <div className="border-b border-line" onKeyDown={(e) => e.key === "Escape" && onClose()}>
+      <div className="p-3">
+        <input
+          type="search"
+          autoFocus
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Coin adı yaz: SOL, PEPE, BTC…"
+          aria-label="Coin ara"
+          autoComplete="off"
+          className="field text-base sm:text-sm"
+        />
+      </div>
+      {query.trim() && (
+        <div className="max-h-[50vh] overflow-y-auto border-t border-line">
           {!list.length ? (
             <Message error={!!error}>
               {error ? `Coin listesi yüklenemedi: ${error} Yeniden deneniyor.` : "Coin listesi yükleniyor…"}
@@ -88,7 +73,7 @@ export function Search() {
           ) : results.length ? (
             <ul>
               {results.map((c) => (
-                <Result key={c.id} coin={c} onPick={close} />
+                <Result key={c.id} coin={c} />
               ))}
             </ul>
           ) : (

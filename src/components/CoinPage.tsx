@@ -9,7 +9,7 @@ import { useStore } from "@/lib/store";
 import { TIMEFRAMES, type Coin, type Timeframe } from "@/lib/types";
 import { useAnalysis } from "@/state/analyses";
 import { coins, putTickers, untilDone, useTicker } from "@/state/market";
-import { setSetting, settings, type Settings } from "@/state/settings";
+import { recordVisit, setSetting, settings, type Settings } from "@/state/settings";
 import { Chart, EMA_COLORS } from "./Chart";
 import type { Overlay } from "./chartPrimitives";
 import { liquidationZones } from "@/lib/liquidation";
@@ -135,6 +135,11 @@ function CoinView({ coin }: { coin: Coin }) {
   const t = useTicker(coin.id);
   const prefs = useStore(settings);
 
+  const seenDirection = data?.tf === "15m" ? data.score.direction : undefined;
+  useEffect(() => {
+    if (seenDirection) recordVisit({ id: coin.id, direction: seenDirection, time: Date.now() });
+  }, [coin.id, seenDirection]);
+
   // Recomputed when a candle closes or the price leaves the last closed range.
   const [low, high] = useRange(coin.id, data?.asOf);
   const bins = useMemo(() => {
@@ -237,6 +242,7 @@ export function CoinPage({ id }: { id: string }) {
   const { byId, list, error } = useStore(coins);
   const coin = byId.get(id);
   if (coin) return <CoinView key={id} coin={coin} />;
-  if (list.length) return <Message>{id} Binance USDT pariteleri arasında bulunamadı. Yukarıdan arama yapabilirsin.</Message>;
+  if (list.length)
+    return <Message>{id} Binance USDT pariteleri arasında bulunamadı. Takip listesindeki “Coin ekle” ile arayabilirsin.</Message>;
   return <Message error={!!error}>{error ? `Coin listesi yüklenemedi: ${error} Yeniden deneniyor.` : "Yükleniyor…"}</Message>;
 }

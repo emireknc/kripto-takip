@@ -7,6 +7,7 @@ import { useStore } from "@/lib/store";
 import { analyses, analysisKey } from "@/state/analyses";
 import { coins, getTicker, tickerVersion, useTicker } from "@/state/market";
 import { toggleWatch, watchlist } from "@/state/settings";
+import { Search } from "./Search";
 import { DirectionBadge, Message, Panel } from "./ui";
 
 type SortKey = "name" | "price" | "change" | "volume" | "score";
@@ -62,6 +63,8 @@ export function Watchlist() {
   const { error } = useStore(coins);
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean } | null>(null);
 
+  const [adding, setAdding] = useState(false);
+
   const sorted = useMemo(() => {
     void version; // prices live outside React; the version marks a change
     if (!sort) return ids;
@@ -96,7 +99,16 @@ export function Watchlist() {
   };
 
   return (
-    <Panel title="Takip listesi" note="Yön: 15m, kapanmış mumlar">
+    <Panel
+      title="Takip listesi"
+      note="Yön: 15m, kapanmış mumlar"
+      action={
+        <button onClick={() => setAdding(!adding)} aria-expanded={adding} className="btn text-sm">
+          {adding ? "Kapat" : "+ Coin ekle"}
+        </button>
+      }
+    >
+      {adding && <Search onClose={() => setAdding(false)} />}
       {error && <Message error>Coin listesi yüklenemedi: {error} Yeniden deneniyor.</Message>}
       {ids.length ? (
         <table className="w-full text-sm">
@@ -120,11 +132,8 @@ export function Watchlist() {
           </tbody>
         </table>
       ) : (
-        <Message>Listen boş.</Message>
+        <Message>Listen boş. “Coin ekle” düğmesiyle başlayabilirsin.</Message>
       )}
-      <p className="border-t border-line px-3 py-2 text-xs text-muted">
-        Eklemek için yukarıdaki kutuda coin ara ve + işaretine bas. Çıkarmak için ✕ işaretine bas.
-      </p>
     </Panel>
   );
 }

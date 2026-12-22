@@ -67,6 +67,7 @@ Each entry in `events.json` has a local `date` and `time` with its `timeZone`; t
 - Alerts work only while the site is open. Phones may pause background tabs. iPhone browsers support notifications only for sites added to the home screen, which this site is not set up for; alerts still show on the page.
 - Watchlist, alerts and settings stay in one browser and do not sync between devices.
 - The chart loads the last 1,000 candles and does not load older ones when scrolling back.
+- Suggestions follow the coins opened on this site in the last 7 days, not real trades: the site has no access to a Binance account. Only the 20 busiest futures coins are checked.
 - Coins with a futures market show futures only; there is no switch to their spot chart.
 - The risk calculator does not know the exact maintenance margin tier of each coin, because Binance requires an account for it. The rate can be edited.
 - News is in English with a translate button. The free translation service has a daily limit per visitor; after that the page offers a Google Translate link. Machine translations can be wrong. News labels come from simple keyword rules that are often wrong.
