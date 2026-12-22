@@ -17,10 +17,27 @@ it("finds by base, pair and any case", () => {
 
 it("prefers futures, keeps spot-only pairs and links multiplied contracts", () => {
   const raw = (symbol: string, contractType?: string, status = "TRADING") => ({
-    symbol, baseAsset: symbol.replace("USDT", ""), quoteAsset: "USDT", status, contractType, filters: [{ filterType: "PRICE_FILTER", tickSize: "0.0010" }],
+    symbol,
+    baseAsset: symbol.replace("USDT", ""),
+    quoteAsset: "USDT",
+    status,
+    contractType,
+    filters: [{ filterType: "PRICE_FILTER", tickSize: "0.0010" }],
   });
-  const coins = mergeCoins([raw("BTCUSDT", "PERPETUAL"), raw("1000SHIBUSDT", "PERPETUAL"), raw("OLDUSDT", "PERPETUAL", "SETTLING"), raw("BTCUSDT_270326", "CURRENT_QUARTER")], [raw("BTCUSDT"), raw("SHIBUSDT")]);
-  expect(coins.map((c) => [c.id, c.market])).toEqual([["BTCUSDT", "futures"], ["1000SHIBUSDT", "futures"], ["SHIBUSDT", "spot"]]);
+  const coins = mergeCoins(
+    [
+      raw("BTCUSDT", "PERPETUAL"),
+      raw("1000SHIBUSDT", "PERPETUAL"),
+      raw("OLDUSDT", "PERPETUAL", "SETTLING"),
+      raw("BTCUSDT_270326", "CURRENT_QUARTER"),
+    ],
+    [raw("BTCUSDT"), raw("SHIBUSDT")],
+  );
+  expect(coins.map((c) => [c.id, c.market])).toEqual([
+    ["BTCUSDT", "futures"],
+    ["1000SHIBUSDT", "futures"],
+    ["SHIBUSDT", "spot"],
+  ]);
   expect(coins[0].decimals).toBe(3);
   expect(multipliedContract(coins[2], coins)?.id).toBe("1000SHIBUSDT");
   expect(multipliedContract(coins[0], coins)).toBeUndefined();

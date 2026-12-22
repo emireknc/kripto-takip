@@ -1,36 +1,71 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Kripto Takip
 
-## Getting Started
+A Turkish-language site for following Binance USDT pairs: live charts, a long/short score with reasons, liquidations, a risk calculator, news and price alerts. It only reads public data. It places no orders and never asks for API keys.
 
-First, run the development server:
+## Setup
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Needs Node.js 20.9 or newer. There are no environment variables.
+
+```
+npm install
+npm run dev        # http://localhost:3000
+npm test           # unit tests
+npm run typecheck
+npm run lint
+npm run build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Deploying
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+The site runs on Vercel's free plan. `vercel.json` puts the server function in Frankfurt (`fra1`).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+npx vercel login
+npx vercel link
+npx vercel --prod
+```
 
-## Learn More
+## Where things are
 
-To learn more about Next.js, take a look at the following resources:
+| Path | Contents |
+|---|---|
+| `src/config/analysis.ts` | Every weight, threshold and assumption |
+| `src/lib/` | Indicators, levels, score, backtest, liquidation maths, with tests |
+| `src/lib/binance/` | REST client (back-off, request limit) and WebSocket client (reconnect) |
+| `src/lib/news/sentiment.ts` | `analyzeSentiment()`: replace its body to connect an AI model |
+| `src/state/` | Live prices, watchlist, analyses, liquidations, alerts |
+| `src/data/events.json` | Economic calendar, editable by hand |
+| `src/data/coinNames.json` | Coin names used to match news |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Data sources
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Binance is called directly from the visitor's browser. All endpoints below sent `Access-Control-Allow-Origin: *` when tested on 2026-12-22, so there is no proxy, and Vercel's region does not affect Binance data.
 
-## Deploy on Vercel
+- Spot REST (`api.binance.com`): `exchangeInfo`, `ticker/24hr`, `klines`
+- USDT-M futures REST (`fapi.binance.com`): `time`, `exchangeInfo`, `ticker/24hr`, `klines`, `premiumIndex`, `fundingInfo`, `openInterestHist`, `globalLongShortAccountRatio`
+- Futures streams (`wss://fstream.binance.com/market/stream`): klines, mark price, mini tickers, liquidations
+- Spot streams (`wss://stream.binance.com:9443/stream`): klines, mini tickers
+- News RSS, read on the server and cached for 150 seconds: CoinDesk, Cointelegraph, Decrypt, CryptoSlate, The Block, Bitcoin Magazine
+- Calendar: Federal Reserve, BEA, and the White House schedule of principal economic indicators for 2027 (CPI and employment)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### Editing the calendar
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Each entry in `events.json` has a local `date` and `time` with its `timeZone`; the site converts it to Turkey time. The list ends in December 2027. The Fed calls its dates tentative until the preceding meeting, so check them now and then. PCE dates for 2027 are left out because they could not be read reliably from the official table.
+
+## How the analysis works
+
+- Only closed candles are used. Open interest snapshots are matched to candles by time.
+- If a component has no data, its weight is spread over the others and the page names it.
+- Backtest: the signal comes from a candle's close and trades at the next open; higher-timeframe candles count only once closed. Fees are 0.05% per side. Funding and slippage are not included, so real results may be worse.
+- Liquidation zones assume new positions opened wherever open interest rose, split over 10x/25x/50x/100x. They are estimates, not exchange data.
+
+## Known gaps
+
+- Anyone whose network blocks Binance will see errors instead of data; the site does not route around that.
+- Binance publishes at most one liquidation per coin per second, so totals are lower than reality. They reset when the page reloads.
+- Alerts work only while the site is open. Phones may pause background tabs. iPhone browsers support notifications only for sites added to the home screen, which this site is not set up for; alerts still show on the page.
+- Watchlist, alerts and settings stay in one browser and do not sync between devices.
+- The chart loads the last 1,000 candles and does not load older ones when scrolling back.
+- Coins with a futures market show futures only; there is no switch to their spot chart.
+- The risk calculator does not know the exact maintenance margin tier of each coin, because Binance requires an account for it. The rate can be edited.
+- News is in English, and its labels come from simple keyword rules that are often wrong.

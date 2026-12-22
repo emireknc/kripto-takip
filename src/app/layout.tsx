@@ -20,6 +20,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-dvh flex-col">
         <Header />
         <main className="mx-auto w-full max-w-[1600px] flex-1 p-3">{children}</main>
+        <footer className="mx-auto w-full max-w-[1600px] px-3 py-6 text-sm text-muted">
+          Bu site göstergeleri özetler, yatırım tavsiyesi değildir. Kaldıraçlı işlemlerde paranın tamamı kaybedilebilir.
+        </footer>
         <Engine />
       </body>
     </html>

@@ -98,7 +98,9 @@ export function mergeCoins(futures: RawSymbol[], spot: RawSymbol[]): Coin[] {
 /** SHIB trades on futures as 1000SHIB; finds that contract for a spot coin. */
 export function multipliedContract(coin: Coin, coins: Coin[]): Coin | undefined {
   if (coin.market !== "spot") return undefined;
-  return coins.find((c) => c.market === "futures" && /^(1000000|1000|1M)/.test(c.base) && c.base.replace(/^(1000000|1000|1M)/, "") === coin.base);
+  return coins.find(
+    (c) => c.market === "futures" && /^(1000000|1000|1M)/.test(c.base) && c.base.replace(/^(1000000|1000|1M)/, "") === coin.base,
+  );
 }
 
 export interface Ticker {

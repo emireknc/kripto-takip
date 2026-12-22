@@ -55,7 +55,10 @@ export function prepare(candles: Candle[]): Series {
     ema200: ema(closes, 200),
     rsi: rsi(closes, SCORE.rsiPeriod),
     histogram: macd(closes).histogram,
-    volumeAvg: sma(candles.map((c) => c.volume), SCORE.volumeBaseline),
+    volumeAvg: sma(
+      candles.map((c) => c.volume),
+      SCORE.volumeBaseline,
+    ),
   };
 }
 
@@ -93,8 +96,7 @@ export function momentumAt(s: Series, i: number): Reading | null {
   }
   const growing = Math.abs(h) >= Math.abs(prev) && Math.sign(h) === Math.sign(prev);
   const macdPart = Math.sign(h) * (growing ? 1 : 0.5);
-  const macdText =
-    h === 0 ? "MACD nötr" : `MACD ${h > 0 ? "pozitif" : "negatif"}, ${growing ? "güçleniyor" : "güç kaybediyor"}`;
+  const macdText = h === 0 ? "MACD nötr" : `MACD ${h > 0 ? "pozitif" : "negatif"}, ${growing ? "güçleniyor" : "güç kaybediyor"}`;
   return { value: (rsiPart + macdPart) / 2, reason: `RSI ${r.toFixed(0)}${note}; ${macdText}.` };
 }
 
@@ -161,7 +163,9 @@ export function crowdReading({ funding8h, ratios }: CrowdInput): Reading | null 
     const pct = funding8h * 100;
     const v = pct >= SCORE.fundingHighPct ? -1 : pct <= SCORE.fundingLowPct ? 1 : 0;
     parts.push(v);
-    texts.push(v < 0 ? "Funding aşırı yüksek, longlar kalabalık" : v > 0 ? "Funding aşırı negatif, shortlar kalabalık" : "Funding normal");
+    texts.push(
+      v < 0 ? "Funding aşırı yüksek, longlar kalabalık" : v > 0 ? "Funding aşırı negatif, shortlar kalabalık" : "Funding normal",
+    );
   }
   if (ratios && ratios.length >= 30) {
     const mean = ratios.reduce((a, b) => a + b, 0) / ratios.length;
@@ -170,7 +174,9 @@ export function crowdReading({ funding8h, ratios }: CrowdInput): Reading | null 
     const z = sd > 0 ? (last - mean) / sd : 0;
     const v = z >= SCORE.ratioExtremeZ ? -1 : z <= -SCORE.ratioExtremeZ ? 1 : 0;
     parts.push(v);
-    texts.push(`long/short oranı ${last.toFixed(2)}, ${v < 0 ? "alışılmadık yüksek" : v > 0 ? "alışılmadık düşük" : "olağan aralıkta"}`);
+    texts.push(
+      `long/short oranı ${last.toFixed(2)}, ${v < 0 ? "alışılmadık yüksek" : v > 0 ? "alışılmadık düşük" : "olağan aralıkta"}`,
+    );
   }
   if (!parts.length) return null;
   const text = texts.join("; ");
@@ -201,7 +207,6 @@ export function combine(readings: Partial<Record<ComponentKey, Reading | null>>)
   const total = Math.round(components.reduce((a, c) => a + c.contribution, 0)) || 0;
   return { total, direction: directionOf(total), components, missing: keys.filter((k) => !readings[k]) };
 }
-
 
 /** Nearest zone against the current lean: far edge of support, or of resistance. */
 export function invalidation(direction: Direction, levels: Levels, price: number): { below?: number; above?: number } {

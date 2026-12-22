@@ -7,9 +7,7 @@ import type { Candle, OiPoint, Side } from "./types";
  * amount of higher tiers, funding and the liquidation fee.
  */
 export function liquidationPrice(side: Side, entry: number, leverage: number, mmr: number): number {
-  return side === "long"
-    ? Math.max(0, (entry * (1 - 1 / leverage)) / (1 - mmr))
-    : (entry * (1 + 1 / leverage)) / (1 + mmr);
+  return side === "long" ? Math.max(0, (entry * (1 - 1 / leverage)) / (1 - mmr)) : (entry * (1 + 1 / leverage)) / (1 + mmr);
 }
 
 export interface LiqBin {
@@ -26,7 +24,12 @@ export interface LiqBin {
  * long and a short, spread over the configured leverages. A zone is dropped as
  * soon as a later candle, or the live range since the last close, trades through it.
  */
-export function liquidationZones(candles: Candle[], oi: OiPoint[], price: number, live: [low: number, high: number] = [price, price]): LiqBin[] {
+export function liquidationZones(
+  candles: Candle[],
+  oi: OiPoint[],
+  price: number,
+  live: [low: number, high: number] = [price, price],
+): LiqBin[] {
   const at = new Map(oi.map((p) => [p.time, p.value]));
   const n = candles.length;
   // Extremes of all candles after i.

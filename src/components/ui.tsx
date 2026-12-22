@@ -16,16 +16,41 @@ const TONE: Record<Direction, string> = {
   neutral: "bg-raised text-muted",
 };
 
-export function DirectionBadge({ direction, score }: { direction: Direction; score?: number }) {
+export function DirectionBadge({
+  direction,
+  score,
+  compact,
+}: {
+  direction: Direction;
+  score?: number;
+  /** Hides the number on phones. */
+  compact?: boolean;
+}) {
   return (
-    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-semibold ${TONE[direction]}`}>
+    <span
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-semibold ${TONE[direction]}`}
+    >
       {DIRECTION_LABEL[direction]}
-      {score !== undefined && <span className="num font-normal">{score > 0 ? `+${score}` : score}</span>}
+      {score !== undefined && (
+        <span className={`num font-normal ${compact ? "max-sm:hidden" : ""}`}>{score > 0 ? `+${score}` : score}</span>
+      )}
     </span>
   );
 }
 
-export function Panel({ title, note, action, children, className = "" }: { title: string; note?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
+export function Panel({
+  title,
+  note,
+  action,
+  children,
+  className = "",
+}: {
+  title: string;
+  note?: ReactNode;
+  action?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
     <section className={`rounded-lg border border-line bg-panel ${className}`}>
       <header className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-3 py-2">
@@ -44,7 +69,9 @@ export function Info({ label, children }: { label: string; children: ReactNode }
       <summary aria-label={label} title={label} className="btn-icon list-none text-sm [&::-webkit-details-marker]:hidden">
         <span className="flex size-5 items-center justify-center rounded-full border border-muted text-xs">i</span>
       </summary>
-      <div className="absolute right-0 z-20 mt-1 w-72 space-y-2 rounded-lg border border-line bg-raised p-3 text-sm shadow-xl">{children}</div>
+      <div className="absolute right-0 z-20 mt-1 w-72 space-y-2 rounded-lg border border-line bg-raised p-3 text-sm shadow-xl">
+        {children}
+      </div>
     </details>
   );
 }

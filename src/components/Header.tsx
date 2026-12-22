@@ -13,7 +13,11 @@ function Connection() {
   const text = !states.length || (bad.length && !retrying) ? "Bağlanıyor" : retrying ? "Yeniden bağlanıyor" : "Canlı";
   const color = text === "Canlı" ? "bg-up" : "bg-warn";
   return (
-    <span role="status" className="flex items-center gap-1.5 whitespace-nowrap text-xs text-muted" title={bad.map(([n]) => n).join(", ") || undefined}>
+    <span
+      role="status"
+      className="flex items-center gap-1.5 whitespace-nowrap text-xs text-muted"
+      title={bad.map(([n]) => n).join(", ") || undefined}
+    >
       <span className={`size-2 rounded-full ${color}`} />
       {text}
     </span>

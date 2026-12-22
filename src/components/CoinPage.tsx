@@ -13,6 +13,8 @@ import { setSetting, settings, type Settings } from "@/state/settings";
 import { Chart, EMA_COLORS } from "./Chart";
 import type { Overlay } from "./chartPrimitives";
 import { liquidationZones } from "@/lib/liquidation";
+import { AlertsPanel } from "./Alerts";
+import { NewsPanel } from "./News";
 import { LiquidationPanel } from "./Liquidations";
 import { RiskPanel } from "./RiskPanel";
 import { ZonesPanel } from "./ZonesPanel";
@@ -81,7 +83,10 @@ function FundingStats({ coin }: { coin: Coin }) {
       </p>
     );
   }
-  if (!funding) return <p className="text-sm text-muted">{error ? `Funding yüklenemedi: ${error} Yeniden deneniyor.` : "Funding yükleniyor…"}</p>;
+  if (!funding)
+    return (
+      <p className="text-sm text-muted">{error ? `Funding yüklenemedi: ${error} Yeniden deneniyor.` : "Funding yükleniyor…"}</p>
+    );
   return (
     <>
       <Stat label={hours ? `Funding (${hours} sa)` : "Funding"}>
@@ -93,7 +98,12 @@ function FundingStats({ coin }: { coin: Coin }) {
   );
 }
 
-const TOGGLES: { key: keyof Settings & ("ema20" | "ema50" | "ema200" | "rsi" | "macd" | "levels" | "zones"); label: string; color?: string; futuresOnly?: boolean }[] = [
+const TOGGLES: {
+  key: keyof Settings & ("ema20" | "ema50" | "ema200" | "rsi" | "macd" | "levels" | "zones");
+  label: string;
+  color?: string;
+  futuresOnly?: boolean;
+}[] = [
   { key: "ema20", label: "EMA 20", color: EMA_COLORS.ema20 },
   { key: "ema50", label: "EMA 50", color: EMA_COLORS.ema50 },
   { key: "ema200", label: "EMA 200", color: EMA_COLORS.ema200 },
@@ -153,7 +163,11 @@ function CoinView({ coin }: { coin: Coin }) {
           <span className="num text-2xl font-bold">{t ? price(t.price, coin.decimals) : "—"}</span>
           {t && <span className={`num text-sm ${t.change >= 0 ? "text-up" : "text-down"}`}>{percent(t.change)}</span>}
         </div>
-        {data ? <DirectionBadge direction={data.score.direction} score={data.score.total} /> : <span className="text-xs text-muted">Yön hesaplanıyor…</span>}
+        {data ? (
+          <DirectionBadge direction={data.score.direction} score={data.score.total} />
+        ) : (
+          <span className="text-xs text-muted">Yön hesaplanıyor…</span>
+        )}
         <dl className="flex flex-wrap gap-x-5 gap-y-1">
           <FundingStats coin={coin} />
         </dl>
@@ -161,33 +175,38 @@ function CoinView({ coin }: { coin: Coin }) {
 
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
         <div className="min-w-0 space-y-3">
-      <section className="overflow-hidden rounded-lg border border-line bg-panel">
-        <div className="flex flex-wrap items-center gap-x-4 border-b border-line px-1 py-1">
-          <div role="group" aria-label="Zaman dilimi" className="flex">
-            {TIMEFRAMES.map((x) => (
-              <button key={x} aria-pressed={x === tf} onClick={() => setTf(x)} className="chip">
-                {x}
-              </button>
-            ))}
-          </div>
-          <div role="group" aria-label="Göstergeler" className="flex flex-wrap">
-            {TOGGLES.filter((x) => !x.futuresOnly || coin.market === "futures").map(({ key, label, color }) => (
-              <button key={key} aria-pressed={prefs[key]} onClick={() => setSetting(key, !prefs[key])} className="chip flex items-center gap-1.5">
-                {color && <span className="h-0.5 w-3" style={{ background: color, opacity: prefs[key] ? 1 : 0.4 }} />}
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <Chart
-          key={tf}
-          coin={coin}
-          tf={tf}
-          toggles={prefs}
-          overlay={overlay}
-          onPrice={(p) => t && putTickers([[coin.id, { ...t, price: p }]])}
-        />
-      </section>
+          <section className="overflow-hidden rounded-lg border border-line bg-panel">
+            <div className="flex flex-wrap items-center gap-x-4 border-b border-line px-1 py-1">
+              <div role="group" aria-label="Zaman dilimi" className="flex">
+                {TIMEFRAMES.map((x) => (
+                  <button key={x} aria-pressed={x === tf} onClick={() => setTf(x)} className="chip">
+                    {x}
+                  </button>
+                ))}
+              </div>
+              <div role="group" aria-label="Göstergeler" className="flex flex-wrap">
+                {TOGGLES.filter((x) => !x.futuresOnly || coin.market === "futures").map(({ key, label, color }) => (
+                  <button
+                    key={key}
+                    aria-pressed={prefs[key]}
+                    onClick={() => setSetting(key, !prefs[key])}
+                    className="chip flex items-center gap-1.5"
+                  >
+                    {color && <span className="h-0.5 w-3" style={{ background: color, opacity: prefs[key] ? 1 : 0.4 }} />}
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <Chart
+              key={tf}
+              coin={coin}
+              tf={tf}
+              toggles={prefs}
+              overlay={overlay}
+              onPrice={(p) => t && putTickers([[coin.id, { ...t, price: p }]])}
+            />
+          </section>
           {coin.market === "futures" ? (
             <LiquidationPanel id={coin.id} />
           ) : (
@@ -195,12 +214,14 @@ function CoinView({ coin }: { coin: Coin }) {
               <Message>Bu spot paritenin vadeli piyasası yok, likidasyon verisi bulunmaz.</Message>
             </Panel>
           )}
+          <NewsPanel base={coin.base} />
         </div>
         <div className="space-y-3">
           <ScorePanel coin={coin} tf={tf} entry={entry} />
           <LevelsPanel coin={coin} data={data} />
           <ZonesPanel coin={coin} bins={bins} current={t?.price ?? data?.price ?? 0} />
           <RiskPanel coin={coin} current={t?.price} />
+          <AlertsPanel coin={coin} current={t?.price} />
           <BacktestPanel key={analysisTf} coin={coin} tf={analysisTf} />
         </div>
       </div>

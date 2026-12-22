@@ -57,9 +57,7 @@ export function Engine() {
             return;
           }
           const known = coins.get().byId;
-          putTickers(
-            (data as MiniTicker[]).filter((t) => known.get(t.s)?.market === "futures").map((t) => [t.s, toTicker(t)]),
-          );
+          putTickers((data as MiniTicker[]).filter((t) => known.get(t.s)?.market === "futures").map((t) => [t.s, toTicker(t)]));
         },
       }),
     );

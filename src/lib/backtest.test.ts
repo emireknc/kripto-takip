@@ -8,12 +8,21 @@ function hourly(c: Candle[]): Candle[] {
   const out: Candle[] = [];
   for (let i = 0; i + 4 <= c.length; i += 4) {
     const g = c.slice(i, i + 4);
-    out.push({ time: g[0].time, closeTime: g[3].closeTime, open: g[0].open, close: g[3].close, high: Math.max(...g.map((x) => x.high)), low: Math.min(...g.map((x) => x.low)), volume: 400 });
+    out.push({
+      time: g[0].time,
+      closeTime: g[3].closeTime,
+      open: g[0].open,
+      close: g[3].close,
+      high: Math.max(...g.map((x) => x.high)),
+      low: Math.min(...g.map((x) => x.low)),
+      volume: 400,
+    });
   }
   return out;
 }
 const noisy = (n: number) => {
-  let x = 7, p = 100;
+  let x = 7,
+    p = 100;
   return Array.from({ length: n }, () => ((x = (x * 16807) % 2147483647), (p *= 1 + (x / 2147483647 - 0.5) * 0.02)));
 };
 
@@ -21,17 +30,23 @@ describe("backtest", () => {
   it("needs enough candles", () => expect(backtest(fromCloses(noisy(100)), [])).toBeNull());
 
   it("holds one long through a steady uptrend and pays two fees", () => {
-    const c = fromCloses(Array.from({ length: 600 }, (_, i) => 100 * 1.001 ** i), M15);
+    const c = fromCloses(
+      Array.from({ length: 600 }, (_, i) => 100 * 1.001 ** i),
+      M15,
+    );
     const res = backtest(c, hourly(c), 0.001)!;
     expect(res.trades).toBe(1);
     expect(res.winRate).toBe(1);
     // Same entry, exit and fees as buy and hold.
-    expect(res.returnAfterFees).toBeCloseTo(c[599].close / c[201].open * 0.999 - 0.001 - 1, 6);
+    expect(res.returnAfterFees).toBeCloseTo((c[599].close / c[201].open) * 0.999 - 0.001 - 1, 6);
     expect(res.maxDrawdown).toBeLessThan(0.002); // only fees, the price never falls
   });
 
   it("profits from shorts in a downtrend while buy and hold loses", () => {
-    const c = fromCloses(Array.from({ length: 600 }, (_, i) => 100 * 0.999 ** i), M15);
+    const c = fromCloses(
+      Array.from({ length: 600 }, (_, i) => 100 * 0.999 ** i),
+      M15,
+    );
     const res = backtest(c, hourly(c))!;
     expect(res.returnAfterFees).toBeGreaterThan(0);
     expect(res.buyHold).toBeLessThan(0);

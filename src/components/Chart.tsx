@@ -61,7 +61,19 @@ function computeLines(data: Candle[], on: Toggles): Partial<Record<LineKey | "hi
   };
 }
 
-export function Chart({ coin, tf, toggles, overlay, onPrice }: { coin: Coin; tf: Timeframe; toggles: Toggles; overlay: Overlay; onPrice: (p: number) => void }) {
+export function Chart({
+  coin,
+  tf,
+  toggles,
+  overlay,
+  onPrice,
+}: {
+  coin: Coin;
+  tf: Timeframe;
+  toggles: Toggles;
+  overlay: Overlay;
+  onPrice: (p: number) => void;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const parts = useRef<Parts | null>(null);
   const data = useRef<Candle[]>([]);
@@ -75,12 +87,19 @@ export function Chart({ coin, tf, toggles, overlay, onPrice }: { coin: Coin; tf:
     const from = onlyLast ? list.length - 1 : 0;
     const values = computeLines(list, togglesRef.current);
     const bar = (c: Candle) => ({ time: chartTime(c.time, tf), open: c.open, high: c.high, low: c.low, close: c.close });
-    const vol = (c: Candle) => ({ time: chartTime(c.time, tf), value: c.volume, color: c.close >= c.open ? "rgba(46,189,133,0.35)" : "rgba(246,70,93,0.35)" });
+    const vol = (c: Candle) => ({
+      time: chartTime(c.time, tf),
+      value: c.volume,
+      color: c.close >= c.open ? "rgba(46,189,133,0.35)" : "rgba(246,70,93,0.35)",
+    });
     const point = (v: number[], i: number) => {
       const time = chartTime(list[i].time, tf);
       return Number.isNaN(v[i]) ? { time } : { time, value: v[i] };
     };
-    const hist = (v: number[], i: number) => ({ ...point(v, i), color: v[i] >= 0 ? "rgba(46,189,133,0.6)" : "rgba(246,70,93,0.6)" });
+    const hist = (v: number[], i: number) => ({
+      ...point(v, i),
+      color: v[i] >= 0 ? "rgba(46,189,133,0.6)" : "rgba(246,70,93,0.6)",
+    });
     const indexes = list.map((_, i) => i).slice(from);
     if (onlyLast) {
       p.candles.update(bar(list[from]));
@@ -130,7 +149,12 @@ export function Chart({ coin, tf, toggles, overlay, onPrice }: { coin: Coin; tf:
       wickDownColor: DOWN,
       priceFormat: { type: "price", precision: coin.decimals, minMove: 1 / 10 ** coin.decimals },
     });
-    const volume = chart.addSeries(HistogramSeries, { priceScaleId: "volume", priceFormat: { type: "volume" }, lastValueVisible: false, priceLineVisible: false });
+    const volume = chart.addSeries(HistogramSeries, {
+      priceScaleId: "volume",
+      priceFormat: { type: "volume" },
+      lastValueVisible: false,
+      priceLineVisible: false,
+    });
     chart.priceScale("volume").applyOptions({ scaleMargins: { top: 0.85, bottom: 0 } });
     const primitive = new OverlayPrimitive();
     candles.attachPrimitive(primitive);
@@ -155,7 +179,15 @@ export function Chart({ coin, tf, toggles, overlay, onPrice }: { coin: Coin; tf:
       const pane = p.chart.addPane();
       pane.setStretchFactor(0.25);
       const s = pane.addSeries(LineSeries, { ...quiet, color: "#c792ea", lastValueVisible: true, title: "RSI" });
-      for (const v of [70, 30]) s.createPriceLine({ price: v, color: "#4a5668", lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: false, title: "" });
+      for (const v of [70, 30])
+        s.createPriceLine({
+          price: v,
+          color: "#4a5668",
+          lineWidth: 1,
+          lineStyle: LineStyle.Dotted,
+          axisLabelVisible: false,
+          title: "",
+        });
       p.lines.rsi = s;
     }
     if (showMacd) {
@@ -194,7 +226,11 @@ export function Chart({ coin, tf, toggles, overlay, onPrice }: { coin: Coin; tf:
           const newer = data.current.filter((c) => c.time > (rows.at(-1)?.time ?? 0));
           data.current = [...rows, ...newer];
           drawRef.current(false);
-          if (first) parts.current?.chart.timeScale().setVisibleLogicalRange({ from: rows.length - Math.min(140, (box.current?.clientWidth ?? 800) / 7), to: rows.length + 8 });
+          if (first)
+            parts.current?.chart.timeScale().setVisibleLogicalRange({
+              from: rows.length - Math.min(140, (box.current?.clientWidth ?? 800) / 7),
+              to: rows.length + 8,
+            });
           if (rows.length) onPriceRef.current(rows[rows.length - 1].close);
           setState("ready");
         },
@@ -247,7 +283,10 @@ export function Chart({ coin, tf, toggles, overlay, onPrice }: { coin: Coin; tf:
     <div className="relative h-[56vh] min-h-80 lg:h-[640px]">
       <div ref={box} className="absolute inset-0" />
       {state !== "ready" && (
-        <div role="status" className="absolute inset-0 z-10 flex items-center justify-center bg-panel/80 p-4 text-center text-sm text-muted">
+        <div
+          role="status"
+          className="absolute inset-0 z-10 flex items-center justify-center bg-panel/80 p-4 text-center text-sm text-muted"
+        >
           {state === "loading" ? "Grafik yükleniyor…" : `Grafik verisi yüklenemedi: ${state.error} Yeniden deneniyor.`}
         </div>
       )}

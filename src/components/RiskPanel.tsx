@@ -13,7 +13,16 @@ function Field({ label, value, onChange, hint }: { label: string; value: string;
   return (
     <label className="block text-sm">
       <span className="text-xs text-muted">{label}</span>
-      <input type="number" inputMode="decimal" min="0" step="any" value={value} placeholder={hint} onChange={(e) => onChange(e.target.value)} className="field num mt-0.5 text-base sm:text-sm" />
+      <input
+        type="number"
+        inputMode="decimal"
+        min="0"
+        step="any"
+        value={value}
+        placeholder={hint}
+        onChange={(e) => onChange(e.target.value)}
+        className="field num mt-0.5 text-base sm:text-sm"
+      />
     </label>
   );
 }
@@ -28,7 +37,14 @@ export function RiskPanel({ coin, current }: { coin: Coin; current: number | und
   const [mmr, setMmr] = useState(["BTC", "ETH"].includes(coin.base) ? "0.5" : "1.5");
 
   const entryPrice = entry === "" ? (current ?? NaN) : +entry;
-  const result = calculateRisk({ side, entry: entryPrice, leverage: +leverage, margin: +margin, stop: stop === "" ? null : +stop, mmr: mmr === "" ? NaN : +mmr / 100 });
+  const result = calculateRisk({
+    side,
+    entry: entryPrice,
+    leverage: +leverage,
+    margin: +margin,
+    stop: stop === "" ? null : +stop,
+    mmr: mmr === "" ? NaN : +mmr / 100,
+  });
 
   const warning = !result
     ? "Tüm alanlara sıfırdan büyük değer gir. Kaldıraç en az 1 olmalı."
@@ -48,20 +64,33 @@ export function RiskPanel({ coin, current }: { coin: Coin; current: number | und
         <Info label="Hesaplama varsayımları">
           <p>Tek yönlü, izole teminatlı tek pozisyon varsayılır. Funding ve likidasyon ücreti dahil değildir.</p>
           <p>Komisyon her yönde %{(TAKER_FEE * 100).toFixed(2)} (piyasa emri).</p>
-          <p>Bakım teminatı oranı coine ve pozisyon büyüklüğüne göre değişir. Kesin oranı ve likidasyon fiyatını Binance’te kontrol et.</p>
+          <p>
+            Bakım teminatı oranı coine ve pozisyon büyüklüğüne göre değişir. Kesin oranı ve likidasyon fiyatını Binance’te kontrol
+            et.
+          </p>
         </Info>
       }
     >
       <div className="space-y-3 p-3">
         <div role="group" aria-label="Pozisyon yönü" className="grid grid-cols-2 gap-2">
           {(["long", "short"] as const).map((s) => (
-            <button key={s} aria-pressed={side === s} onClick={() => setSide(s)} className={`btn ${side === s ? (s === "long" ? "bg-up/20 text-up" : "bg-down/20 text-down") : "text-muted"}`}>
+            <button
+              key={s}
+              aria-pressed={side === s}
+              onClick={() => setSide(s)}
+              className={`btn ${side === s ? (s === "long" ? "bg-up/20 text-up" : "bg-down/20 text-down") : "text-muted"}`}
+            >
               {s === "long" ? "Long" : "Short"}
             </button>
           ))}
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Giriş fiyatı" value={entry} onChange={setEntry} hint={current ? `Güncel: ${current.toFixed(coin.decimals)}` : ""} />
+          <Field
+            label="Giriş fiyatı"
+            value={entry}
+            onChange={setEntry}
+            hint={current ? `Güncel: ${current.toFixed(coin.decimals)}` : ""}
+          />
           <Field label="Stop fiyatı" value={stop} onChange={setStop} hint="İsteğe bağlı" />
           <Field label="Kaldıraç (x)" value={leverage} onChange={setLeverage} />
           <Field label="Teminat (USDT)" value={margin} onChange={setMargin} />
@@ -88,7 +117,11 @@ export function RiskPanel({ coin, current }: { coin: Coin; current: number | und
             </div>
             {result.stopLoss !== null && !result.stopOnWrongSide && (
               <div>
-                <dt>{result.stopBeyondLiquidation ? "Olası kayıp (likidasyon)" : `Stopta kayıp (${money(result.fees!)} komisyon dahil)`}</dt>
+                <dt>
+                  {result.stopBeyondLiquidation
+                    ? "Olası kayıp (likidasyon)"
+                    : `Stopta kayıp (${money(result.fees!)} komisyon dahil)`}
+                </dt>
                 <dd className="font-semibold text-down">
                   -{money(result.stopBeyondLiquidation ? +margin : result.stopLoss)} USDT
                 </dd>

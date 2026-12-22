@@ -8,7 +8,11 @@ import { Info, Message, Panel } from "./ui";
 
 export function ZonesPanel({ coin, bins, current }: { coin: Coin; bins: LiqBin[] | null | undefined; current: number }) {
   const top = (side: "long" | "short") =>
-    [...(bins ?? [])].filter((b) => b[side] > 0).sort((a, b) => b[side] - a[side]).slice(0, 3).sort((a, b) => b.low - a.low);
+    [...(bins ?? [])]
+      .filter((b) => b[side] > 0)
+      .sort((a, b) => b[side] - a[side])
+      .slice(0, 3)
+      .sort((a, b) => b.low - a.low);
   const list = (side: "long" | "short", title: string, tone: string) => (
     <div>
       <h3 className={`mb-1 text-xs ${tone}`}>{title}</h3>
@@ -30,7 +34,10 @@ export function ZonesPanel({ coin, bins, current }: { coin: Coin; bins: LiqBin[]
         <Info label="Tahmini bölgeler nasıl hesaplanır?">
           <p>Binance gerçek likidasyon fiyatlarını yayınlamaz. Bu bölgeler bir varsayımdır.</p>
           <p>Açık pozisyonun arttığı her mumda, ortalama fiyattan yeni long ve short açıldığı varsayılır.</p>
-          <p>Kaldıraç dağılımı: {LIQUIDATION.leverages.map((l) => `${l.x}x %${l.share * 100}`).join(", ")}. Bakım teminatı %{LIQUIDATION.maintenanceRate * 100}.</p>
+          <p>
+            Kaldıraç dağılımı: {LIQUIDATION.leverages.map((l) => `${l.x}x %${l.share * 100}`).join(", ")}. Bakım teminatı %
+            {LIQUIDATION.maintenanceRate * 100}.
+          </p>
           <p>Fiyatın sonradan geçtiği bölgeler silinir. Kapanan pozisyonlar ve eklenen teminat bilinmez.</p>
         </Info>
       }
@@ -47,7 +54,9 @@ export function ZonesPanel({ coin, bins, current }: { coin: Coin; bins: LiqBin[]
         <div className="space-y-3 p-3">
           {list("short", "Short likidasyonları (fiyatın üstünde)", "text-accent")}
           {list("long", "Long likidasyonları (fiyatın altında)", "text-warn")}
-          <p className="text-xs text-muted">En yoğun üç bölge, tahmini USDT büyüklüğü. Grafiğin sağındaki çubuklar tüm dağılımı gösterir.</p>
+          <p className="text-xs text-muted">
+            En yoğun üç bölge, tahmini USDT büyüklüğü. Grafiğin sağındaki çubuklar tüm dağılımı gösterir.
+          </p>
         </div>
       )}
     </Panel>

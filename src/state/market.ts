@@ -66,16 +66,22 @@ export function startMarket(): () => void {
       (error) => coins.set((p) => ({ ...p, error })),
     ),
     // A coin is either futures or spot here, never both, so prices cannot mix.
-    untilDone(async () => {
-      const [list, futures] = await Promise.all([loadCoins(), loadTickers("futures")]);
-      const ids = new Set(list.filter((c) => c.market === "futures").map((c) => c.id));
-      putTickers(futures.filter(([id]) => ids.has(id)));
-    }, () => {}),
-    untilDone(async () => {
-      const [list, spot] = await Promise.all([loadCoins(), loadTickers("spot")]);
-      const ids = new Set(list.filter((c) => c.market === "spot").map((c) => c.id));
-      putTickers(spot.filter(([id]) => ids.has(id)));
-    }, () => {}),
+    untilDone(
+      async () => {
+        const [list, futures] = await Promise.all([loadCoins(), loadTickers("futures")]);
+        const ids = new Set(list.filter((c) => c.market === "futures").map((c) => c.id));
+        putTickers(futures.filter(([id]) => ids.has(id)));
+      },
+      () => {},
+    ),
+    untilDone(
+      async () => {
+        const [list, spot] = await Promise.all([loadCoins(), loadTickers("spot")]);
+        const ids = new Set(list.filter((c) => c.market === "spot").map((c) => c.id));
+        putTickers(spot.filter(([id]) => ids.has(id)));
+      },
+      () => {},
+    ),
   ];
   return () => stops.forEach((s) => s());
 }

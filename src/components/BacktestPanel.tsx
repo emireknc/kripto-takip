@@ -48,9 +48,15 @@ export function BacktestPanel({ coin, tf }: { coin: Coin; tf: AnalysisTimeframe 
       note={`${tf}, yalnızca mum verisi`}
       action={
         <Info label="Geçmiş testi nasıl yapılır?">
-          <p>Trend, momentum, üst zaman dilimi ve hacim kullanılır. Açık pozisyon, funding ve long/short oranı teste dahil değildir.</p>
+          <p>
+            Trend, momentum, üst zaman dilimi ve hacim kullanılır. Açık pozisyon, funding ve long/short oranı teste dahil
+            değildir.
+          </p>
           <p>Sinyal mum kapanışında oluşur, işlem bir sonraki mumun açılışında yapılır. Puan nötre dönünce pozisyon kapanır.</p>
-          <p>Kaldıraçsız, her işlemde tüm bakiye. Komisyon her yönde %{(TAKER_FEE * 100).toFixed(2)}. Funding ve fiyat kayması dahil değil, gerçek sonuç daha kötü olabilir.</p>
+          <p>
+            Kaldıraçsız, her işlemde tüm bakiye. Komisyon her yönde %{(TAKER_FEE * 100).toFixed(2)}. Funding ve fiyat kayması
+            dahil değil, gerçek sonuç daha kötü olabilir.
+          </p>
         </Info>
       }
     >

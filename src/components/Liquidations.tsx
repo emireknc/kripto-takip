@@ -25,7 +25,9 @@ export function LiquidationPanel({ id, rows = 50 }: { id?: string; rows?: number
       note={since ? `site açıldığından beri (${dateTime(since)})` : "site açıldığından beri"}
       action={
         <Info label="Likidasyon verisi hakkında">
-          <p>Binance bu akışta her coin için saniyede en fazla bir likidasyon yayınlar. Gerçek toplam burada görünenden yüksektir.</p>
+          <p>
+            Binance bu akışta her coin için saniyede en fazla bir likidasyon yayınlar. Gerçek toplam burada görünenden yüksektir.
+          </p>
           <p>Long: long pozisyon kapatıldı (satış emri). Short: short pozisyon kapatıldı (alış emri).</p>
           <p>Toplamlar sayfa yenilenince sıfırlanır.</p>
         </Info>
@@ -88,7 +90,9 @@ export function LiquidationPanel({ id, rows = 50 }: { id?: string; rows?: number
                         </Link>
                       </td>
                     )}
-                    <td className={`px-2 ${e.side === "long" ? "text-down" : "text-up"}`}>{e.side === "long" ? "Long" : "Short"}</td>
+                    <td className={`px-2 ${e.side === "long" ? "text-down" : "text-up"}`}>
+                      {e.side === "long" ? "Long" : "Short"}
+                    </td>
                     <td className="num px-2 text-right">{coin ? price(e.price, coin.decimals) : e.price}</td>
                     <td className={`num px-3 text-right ${large ? "font-bold text-warn" : ""}`}>{usd(e.usd)}</td>
                   </tr>
@@ -98,7 +102,9 @@ export function LiquidationPanel({ id, rows = 50 }: { id?: string; rows?: number
           </table>
         </div>
       ) : (
-        <Message>{min && all ? "Bu filtreye uyan likidasyon yok." : "Henüz likidasyon gelmedi. Yeni kayıtlar burada anında görünür."}</Message>
+        <Message>
+          {min && all ? "Bu filtreye uyan likidasyon yok." : "Henüz likidasyon gelmedi. Yeni kayıtlar burada anında görünür."}
+        </Message>
       )}
     </Panel>
   );

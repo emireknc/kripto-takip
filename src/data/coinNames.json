@@ -1,0 +1,19 @@
+{
+  "BTC": ["Bitcoin"], "ETH": ["Ethereum", "Ether"], "SOL": ["Solana"], "BNB": ["BNB Chain", "Binance Coin"], "XRP": ["Ripple"],
+  "DOGE": ["Dogecoin"], "ADA": ["Cardano"], "TRX": ["Tron", "TRON"], "AVAX": ["Avalanche"], "LINK": ["Chainlink"],
+  "TON": ["Toncoin"], "SHIB": ["Shiba Inu"], "DOT": ["Polkadot"], "BCH": ["Bitcoin Cash"], "LTC": ["Litecoin"],
+  "NEAR": ["NEAR Protocol", "Near Protocol"], "UNI": ["Uniswap"], "APT": ["Aptos"], "ICP": ["Internet Computer"], "XLM": ["Stellar Lumens", "Stellar network"],
+  "ETC": ["Ethereum Classic"], "HBAR": ["Hedera"], "FIL": ["Filecoin"], "ATOM": ["Cosmos Hub"], "ARB": ["Arbitrum"],
+  "OP": ["Optimism"], "SUI": ["Sui Network", "Sui blockchain"], "PEPE": ["Pepecoin"], "WIF": ["Dogwifhat", "dogwifhat"], "BONK": ["Bonk"],
+  "AAVE": ["Aave"], "MKR": ["MakerDAO"], "CRV": ["Curve Finance"], "LDO": ["Lido"], "INJ": ["Injective"],
+  "TIA": ["Celestia"], "SEI": ["Sei Network"], "RENDER": ["Render Network"], "FET": ["Fetch.ai", "Artificial Superintelligence Alliance"], "TAO": ["Bittensor"],
+  "WLD": ["Worldcoin"], "ONDO": ["Ondo Finance"], "ENA": ["Ethena"], "JUP": ["Jupiter Exchange"], "PYTH": ["Pyth Network"],
+  "HYPE": ["Hyperliquid"], "TRUMP": ["TRUMP memecoin", "Trump memecoin", "Official Trump"], "ZEC": ["Zcash"], "XMR": ["Monero"], "DASH": ["Dash cryptocurrency"],
+  "ALGO": ["Algorand"], "VET": ["VeChain"], "XTZ": ["Tezos"], "EOS": ["EOS Network"], "SAND": ["The Sandbox"],
+  "MANA": ["Decentraland"], "AXS": ["Axie Infinity"], "GRT": ["The Graph"], "STX": ["Stacks network"], "IMX": ["Immutable X"],
+  "RUNE": ["THORChain"], "KAS": ["Kaspa"], "FLOKI": ["Floki"], "PENGU": ["Pudgy Penguins"], "PENDLE": ["Pendle"],
+  "STRK": ["Starknet"], "ZK": ["ZKsync", "zkSync"], "ZRO": ["LayerZero"], "ENS": ["Ethereum Name Service"], "COMP": ["Compound Finance"],
+  "SNX": ["Synthetix"], "DYDX": ["dYdX"], "GMX": ["GMX exchange"], "CAKE": ["PancakeSwap"], "PAXG": ["PAX Gold"],
+  "ONE": ["Harmony blockchain"], "GAS": ["NeoGas"], "NEO": ["Neo blockchain"], "POL": ["Polygon"], "QNT": ["Quant Network"],
+  "ASTER": ["Aster DEX"], "WLFI": ["World Liberty Financial"], "VIRTUAL": ["Virtuals Protocol"], "MORPHO": ["Morpho"], "EIGEN": ["EigenLayer"]
+}

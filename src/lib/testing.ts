@@ -5,6 +5,14 @@ export function fromCloses(closes: number[], step = 900_000, start = 0, wick = 0
   return closes.map((close, i) => {
     const open = i ? closes[i - 1] : close;
     const time = start + i * step;
-    return { time, closeTime: time + step - 1, open, close, high: Math.max(open, close) + wick, low: Math.min(open, close) - wick, volume };
+    return {
+      time,
+      closeTime: time + step - 1,
+      open,
+      close,
+      high: Math.max(open, close) + wick,
+      low: Math.min(open, close) - wick,
+      volume,
+    };
   });
 }

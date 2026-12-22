@@ -1,4 +1,11 @@
-import type { IChartApi, ISeriesApi, ISeriesPrimitive, IPrimitivePaneRenderer, SeriesAttachedParameter, Time } from "lightweight-charts";
+import type {
+  IChartApi,
+  ISeriesApi,
+  ISeriesPrimitive,
+  IPrimitivePaneRenderer,
+  SeriesAttachedParameter,
+  Time,
+} from "lightweight-charts";
 import type { Levels } from "@/lib/levels";
 import type { LiqBin } from "@/lib/liquidation";
 

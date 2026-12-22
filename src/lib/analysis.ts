@@ -1,6 +1,16 @@
 import { fundingHours, loadClosedKlines, loadFunding, loadLongShortRatio, loadOpenInterest } from "./binance/api";
 import { findLevels, type Levels } from "./levels";
-import { combine, crowdReading, invalidation, momentumAt, openInterestReading, prepare, trendAt, volumeAt, type Score } from "./score";
+import {
+  combine,
+  crowdReading,
+  invalidation,
+  momentumAt,
+  openInterestReading,
+  prepare,
+  trendAt,
+  volumeAt,
+  type Score,
+} from "./score";
 import { HIGHER, type Candle, type Coin, type OiPoint, type Timeframe } from "./types";
 
 export type AnalysisTimeframe = Exclude<Timeframe, "1m">;
@@ -44,5 +54,14 @@ export async function loadAnalysis(coin: Coin, tf: AnalysisTimeframe): Promise<A
   if (!score || i < 0) throw new Error("Analiz için yeterli mum verisi yok.");
   const levels = findLevels(candles);
   const price = candles[i].close;
-  return { tf, asOf: candles[i].closeTime, price, score, levels, invalidation: invalidation(score.direction, levels, price), candles, oi };
+  return {
+    tf,
+    asOf: candles[i].closeTime,
+    price,
+    score,
+    levels,
+    invalidation: invalidation(score.direction, levels, price),
+    candles,
+    oi,
+  };
 }

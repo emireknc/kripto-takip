@@ -28,7 +28,11 @@ function Result({ coin, onPick }: { coin: Coin; onPick: () => void }) {
   const t = useTicker(coin.id);
   return (
     <li className="flex items-center border-b border-line last:border-0">
-      <Link href={`/coin/${encodeURIComponent(coin.id)}`} onClick={onPick} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-3 hover:bg-raised">
+      <Link
+        href={`/coin/${encodeURIComponent(coin.id)}`}
+        onClick={onPick}
+        className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-3 hover:bg-raised"
+      >
         <span className="font-semibold">{coin.base}</span>
         <span className="text-xs text-muted">{coin.tradfi ? "Hisse/emtia" : coin.market === "futures" ? "Vadeli" : "Spot"}</span>
         <span className="num ml-auto text-sm">{t ? price(t.price, coin.decimals) : "—"}</span>
@@ -70,9 +74,14 @@ export function Search() {
         className="field text-base sm:text-sm"
       />
       {open && query.trim() && (
-        <div tabIndex={-1} className="absolute inset-x-0 top-full z-50 mt-1 max-h-[60vh] overflow-y-auto rounded-lg border border-line bg-panel shadow-xl">
+        <div
+          tabIndex={-1}
+          className="absolute inset-x-0 top-full z-50 mt-1 max-h-[60vh] overflow-y-auto rounded-lg border border-line bg-panel shadow-xl"
+        >
           {!list.length ? (
-            <Message error={!!error}>{error ? `Coin listesi yüklenemedi: ${error} Yeniden deneniyor.` : "Coin listesi yükleniyor…"}</Message>
+            <Message error={!!error}>
+              {error ? `Coin listesi yüklenemedi: ${error} Yeniden deneniyor.` : "Coin listesi yükleniyor…"}
+            </Message>
           ) : results.length ? (
             <ul>
               {results.map((c) => (

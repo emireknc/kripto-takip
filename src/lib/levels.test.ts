@@ -27,7 +27,10 @@ describe("support and resistance", () => {
   });
 
   it("merges nearby swings and keeps distant ones apart", () => {
-    const c = fromCloses([100, 105, 110, 115, 120, 115, 110, 105, 100, 105, 110, 115, 120.5, 115, 110, 105, 100, 107, 114, 121, 128, 135, 128, 121, 114, 107, 104]);
+    const c = fromCloses([
+      100, 105, 110, 115, 120, 115, 110, 105, 100, 105, 110, 115, 120.5, 115, 110, 105, 100, 107, 114, 121, 128, 135, 128, 121,
+      114, 107, 104,
+    ]);
     const highs = findZones(c).filter((z) => z.mid > 110);
     expect(highs.map((z) => z.touches)).toEqual([2, 1]);
     expect(highs[0].low).toBe(120);

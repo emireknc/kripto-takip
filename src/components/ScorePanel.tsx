@@ -13,7 +13,10 @@ function Contribution({ value, weight }: { value: number; weight: number }) {
   const width = weight ? (Math.abs(value) / weight) * 50 : 0;
   return (
     <div aria-hidden className="relative h-1.5 rounded bg-raised">
-      <div className={`absolute inset-y-0 rounded ${value >= 0 ? "bg-up" : "bg-down"}`} style={value >= 0 ? { left: "50%", width: `${width}%` } : { right: "50%", width: `${width}%` }} />
+      <div
+        className={`absolute inset-y-0 rounded ${value >= 0 ? "bg-up" : "bg-down"}`}
+        style={value >= 0 ? { left: "50%", width: `${width}%` } : { right: "50%", width: `${width}%` }}
+      />
       <div className="absolute -inset-y-0.5 left-1/2 w-px bg-muted" />
     </div>
   );
@@ -24,7 +27,12 @@ function InvalidationText({ data, coin }: { data: Analysis; coin: Coin }) {
   const f = (p: number) => <strong className="num text-ink">{price(p, coin.decimals)}</strong>;
   const d = data.score.direction;
   if (below === undefined && above === undefined)
-    return <>Yakında belirgin bir {d === "long" ? "destek" : d === "short" ? "direnç" : "destek veya direnç"} yok, geçersizlik seviyesi verilemiyor.</>;
+    return (
+      <>
+        Yakında belirgin bir {d === "long" ? "destek" : d === "short" ? "direnç" : "destek veya direnç"} yok, geçersizlik seviyesi
+        verilemiyor.
+      </>
+    );
   if (d === "long") return <>{f(below!)} altında kapanış bu long görünümünü geçersiz kılar.</>;
   if (d === "short") return <>{f(above!)} üstünde kapanış bu short görünümünü geçersiz kılar.</>;
   return (
@@ -83,7 +91,8 @@ export function ScorePanel({ coin, tf, entry }: { coin: Coin; tf: Timeframe; ent
           </ul>
           {data.score.missing.length > 0 && (
             <p className="text-xs text-warn">
-              Eksik veri: {data.score.missing.map((k) => `${COMPONENT_NAMES[k]} (${SCORE_WEIGHTS[k]})`).join(", ")}. Ağırlıkları diğer bileşenlere dağıtıldı.
+              Eksik veri: {data.score.missing.map((k) => `${COMPONENT_NAMES[k]} (${SCORE_WEIGHTS[k]})`).join(", ")}. Ağırlıkları
+              diğer bileşenlere dağıtıldı.
             </p>
           )}
         </div>

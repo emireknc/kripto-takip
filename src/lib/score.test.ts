@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { SCORE_WEIGHTS } from "@/config/analysis";
-import { combine, crowdReading, directionOf, invalidation, momentumAt, openInterestReading, prepare, trendAt, volumeAt } from "./score";
+import {
+  combine,
+  crowdReading,
+  directionOf,
+  invalidation,
+  momentumAt,
+  openInterestReading,
+  prepare,
+  trendAt,
+  volumeAt,
+} from "./score";
 import { fromCloses } from "./testing";
 
 const up = Array.from({ length: 260 }, (_, i) => 100 * 1.002 ** i);
@@ -35,7 +45,8 @@ describe("score", () => {
   });
 
   it("open interest vs price", () => {
-    const oi = (end: number) => Array.from({ length: 9 }, (_, i) => ({ time: (i + 12) * 900_000, value: 100 + ((end - 100) * i) / 8 }));
+    const oi = (end: number) =>
+      Array.from({ length: 9 }, (_, i) => ({ time: (i + 12) * 900_000, value: 100 + ((end - 100) * i) / 8 }));
     const rising = fromCloses(up.slice(0, 20));
     const falling = fromCloses(down.slice(0, 20));
     expect(openInterestReading(rising, oi(105))!.value).toBe(1);
@@ -45,7 +56,12 @@ describe("score", () => {
     expect(openInterestReading(rising, oi(100.1))!.value).toBe(0);
     expect(openInterestReading(rising, null)).toBeNull();
     // A snapshot from long ago must not be used as current.
-    expect(openInterestReading(rising, oi(105).map((p) => ({ ...p, time: p.time - 5 * 900_000 })))).toBeNull();
+    expect(
+      openInterestReading(
+        rising,
+        oi(105).map((p) => ({ ...p, time: p.time - 5 * 900_000 })),
+      ),
+    ).toBeNull();
   });
 
   it("crowd is contrarian and only at extremes", () => {
@@ -57,7 +73,8 @@ describe("score", () => {
   });
 
   it("reaches +100 and -100, and redistributes missing weight", () => {
-    const all = (v: number) => combine({ trend: r(v), momentum: r(v), higherTrend: r(v), volume: r(v), openInterest: r(v), crowd: r(v) })!;
+    const all = (v: number) =>
+      combine({ trend: r(v), momentum: r(v), higherTrend: r(v), volume: r(v), openInterest: r(v), crowd: r(v) })!;
     expect(all(1).total).toBe(100);
     expect(all(-1).total).toBe(-100);
     const s = combine({ trend: r(1), momentum: r(0), higherTrend: r(1), volume: r(0), openInterest: null, crowd: null })!;
