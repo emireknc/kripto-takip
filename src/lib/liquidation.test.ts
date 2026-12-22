@@ -38,6 +38,12 @@ describe("estimated zones", () => {
     expect(total(bins, "short")).toBeCloseTo(1000);
   });
 
+  it("removes zones crossed by the live range on either side", () => {
+    const bins = liquidationZones(flat, oi([1000, 1010, 1010, 1010, 1010]), 100, [97, 103]);
+    expect(total(bins, "long")).toBeCloseTo(600);
+    expect(total(bins, "short")).toBeCloseTo(600);
+  });
+
   it("removes zones crossed by the live price", () => {
     const bins = liquidationZones(flat, oi([1000, 1010, 1010, 1010, 1010]), 103);
     expect(total(bins, "short")).toBeCloseTo(600);

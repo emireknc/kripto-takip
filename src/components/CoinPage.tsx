@@ -12,10 +12,14 @@ import { coins, putTickers, untilDone, useTicker } from "@/state/market";
 import { setSetting, settings, type Settings } from "@/state/settings";
 import { Chart, EMA_COLORS } from "./Chart";
 import type { Overlay } from "./chartPrimitives";
+import { liquidationZones } from "@/lib/liquidation";
+import { LiquidationPanel } from "./Liquidations";
+import { RiskPanel } from "./RiskPanel";
+import { ZonesPanel } from "./ZonesPanel";
 import { BacktestPanel } from "./BacktestPanel";
 import { LevelsPanel, ScorePanel } from "./ScorePanel";
 import { WatchButton } from "./Search";
-import { DirectionBadge, Message, useNow } from "./ui";
+import { DirectionBadge, Message, Panel, useNow } from "./ui";
 
 function useFunding(coin: Coin): { funding: Funding | null; hours: number | null; error: string | null } {
   const [funding, setFunding] = useState<Funding | null>(null);
@@ -96,7 +100,22 @@ const TOGGLES: { key: keyof Settings & ("ema20" | "ema50" | "ema200" | "rsi" | "
   { key: "rsi", label: "RSI" },
   { key: "macd", label: "MACD" },
   { key: "levels", label: "Destek/direnç" },
+  { key: "zones", label: "Likidasyon (tahmini)", futuresOnly: true },
 ];
+
+/** Lowest and highest price seen since `asOf`; NaN before the first price. */
+function useRange(id: string, asOf: number | undefined): [number, number] {
+  const p = useTicker(id)?.price ?? NaN;
+  const [range, setRange] = useState({ asOf, low: p, high: p });
+  let next = range;
+  if (range.asOf !== asOf || Number.isNaN(range.low)) {
+    if (range.asOf !== asOf || !Number.isNaN(p)) next = { asOf, low: p, high: p };
+  } else if (p < range.low || p > range.high) {
+    next = { asOf, low: Math.min(p, range.low), high: Math.max(p, range.high) };
+  }
+  if (next !== range) setRange(next);
+  return [next.low, next.high];
+}
 
 function CoinView({ coin }: { coin: Coin }) {
   const [tf, setTf] = useState<Timeframe>("15m");
@@ -106,9 +125,18 @@ function CoinView({ coin }: { coin: Coin }) {
   const t = useTicker(coin.id);
   const prefs = useStore(settings);
 
+  // Recomputed when a candle closes or the price leaves the last closed range.
+  const [low, high] = useRange(coin.id, data?.asOf);
+  const bins = useMemo(() => {
+    if (!data) return undefined;
+    if (!data.oi) return null;
+    // Both extremes since the last close can have crossed zones.
+    return liquidationZones(data.candles, data.oi, data.price, [low, high]);
+  }, [data, low, high]);
+
   const overlay = useMemo<Overlay>(
-    () => ({ levels: (prefs.levels && data?.levels) || null, bins: null }),
-    [data, prefs.levels],
+    () => ({ levels: (prefs.levels && data?.levels) || null, bins: (prefs.zones && bins) || null }),
+    [data, bins, prefs.levels, prefs.zones],
   );
 
   return (
@@ -160,10 +188,19 @@ function CoinView({ coin }: { coin: Coin }) {
           onPrice={(p) => t && putTickers([[coin.id, { ...t, price: p }]])}
         />
       </section>
+          {coin.market === "futures" ? (
+            <LiquidationPanel id={coin.id} />
+          ) : (
+            <Panel title="Canlı likidasyonlar">
+              <Message>Bu spot paritenin vadeli piyasası yok, likidasyon verisi bulunmaz.</Message>
+            </Panel>
+          )}
         </div>
         <div className="space-y-3">
           <ScorePanel coin={coin} tf={tf} entry={entry} />
           <LevelsPanel coin={coin} data={data} />
+          <ZonesPanel coin={coin} bins={bins} current={t?.price ?? data?.price ?? 0} />
+          <RiskPanel coin={coin} current={t?.price} />
           <BacktestPanel key={analysisTf} coin={coin} tf={analysisTf} />
         </div>
       </div>

@@ -24,14 +24,14 @@ export interface LiqBin {
  * Estimated liquidation density. Each candle in which open interest rose is
  * treated as new positions opened at its typical price: every contract has a
  * long and a short, spread over the configured leverages. A zone is dropped as
- * soon as a later candle trades through it.
+ * soon as a later candle, or the live range since the last close, trades through it.
  */
-export function liquidationZones(candles: Candle[], oi: OiPoint[], price: number): LiqBin[] {
+export function liquidationZones(candles: Candle[], oi: OiPoint[], price: number, live: [low: number, high: number] = [price, price]): LiqBin[] {
   const at = new Map(oi.map((p) => [p.time, p.value]));
   const n = candles.length;
   // Extremes of all candles after i.
-  const lowAfter = new Array<number>(n).fill(price);
-  const highAfter = new Array<number>(n).fill(price);
+  const lowAfter = new Array<number>(n).fill(Math.min(price, live[0] || price));
+  const highAfter = new Array<number>(n).fill(Math.max(price, live[1] || price));
   for (let i = n - 2; i >= 0; i--) {
     lowAfter[i] = Math.min(lowAfter[i + 1], candles[i + 1].low);
     highAfter[i] = Math.max(highAfter[i + 1], candles[i + 1].high);
