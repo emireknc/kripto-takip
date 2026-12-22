@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseFeed } from "./feeds";
 import { mentions } from "./match";
 import { analyzeSentiment } from "./sentiment";
+import { QuotaError, readReply } from "./translate";
 
 describe("coin matching", () => {
   it("matches names and symbols", () => {
@@ -53,4 +54,13 @@ it("parses RSS, strips markup and shortens", () => {
 it("drops a repeated title and promo lines from the summary", () => {
   const xml = `<rss><channel><item><title>Big News</title><description>▶ Mag Big News Prices moved today. Read the full story on Mag</description><link>https://x.test/a</link><pubDate>Mon, 21 Dec 2026 23:56:36 +0000</pubDate></item></channel></rss>`;
   expect(parseFeed(xml, "Mag")[0].summary).toBe("Prices moved today.");
+});
+
+it("reads translations and tells a used-up limit from other failures", () => {
+  const ok = { responseData: { translatedText: "Merhaba" }, responseStatus: 200, quotaFinished: false };
+  expect(readReply(200, ok)).toBe("Merhaba");
+  expect(() => readReply(200, { ...ok, quotaFinished: true })).toThrow(QuotaError);
+  expect(() => readReply(429, null)).toThrow(QuotaError);
+  expect(() => readReply(200, { ...ok, responseData: { translatedText: "MYMEMORY WARNING: YOU USED ALL" } })).toThrow(QuotaError);
+  expect(() => readReply(500, null)).toThrow("translation failed");
 });

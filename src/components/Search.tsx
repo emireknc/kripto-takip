@@ -17,9 +17,12 @@ export function WatchButton({ id, base }: { id: string; base: string }) {
       onClick={() => toggleWatch(id)}
       aria-label={on ? `${base} takip listesinden çıkar` : `${base} takip listesine ekle`}
       title={on ? "Listeden çıkar" : "Listeye ekle"}
-      className={`btn-icon text-lg ${on ? "text-accent" : ""}`}
+      className={`btn-icon gap-1 whitespace-nowrap px-2 ${on ? "text-accent" : ""}`}
     >
-      {on ? "✓" : "+"}
+      <span aria-hidden className="text-lg">
+        {on ? "✓" : "+"}
+      </span>
+      <span className="text-xs">{on ? "Listende" : "Listeye ekle"}</span>
     </button>
   );
 }

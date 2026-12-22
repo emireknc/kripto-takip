@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ago } from "@/lib/format";
 import { mentions } from "@/lib/news/match";
-import type { NewsResponse, Sentiment } from "@/lib/news/types";
-import { createStore, useStore } from "@/lib/store";
+import { googleTranslateUrl, QuotaError, toTurkish } from "@/lib/news/translate";
+import type { NewsItem, NewsResponse, Sentiment } from "@/lib/news/types";
+import { createPersistentStore, createStore, useStore } from "@/lib/store";
 import { coins } from "@/state/market";
 import { watchlist } from "@/state/settings";
 import { Message, Panel, useNow } from "./ui";
@@ -45,6 +46,72 @@ const LABEL: Record<Sentiment, [string, string]> = {
   neutral: ["Nötr", "text-muted"],
 };
 
+interface Translation {
+  url: string;
+  title: string;
+  summary: string;
+}
+
+/** Kept on this device so the same news never uses the daily limit twice. */
+const translations = createPersistentStore<Translation[]>("translations.v1", [], (raw) => (Array.isArray(raw) ? raw : []));
+
+function NewsRow({ item, tags, now }: { item: NewsItem; tags: string[]; now: number }) {
+  const saved = useStore(translations).find((t) => t.url === item.url);
+  const [turkish, setTurkish] = useState(false);
+  const [state, setState] = useState<"idle" | "loading" | "failed" | "quota">("idle");
+  const shown = turkish && saved ? saved : item;
+  const lang = shown === item ? "en" : "tr";
+
+  const translate = async () => {
+    if (saved) return setTurkish(!turkish);
+    setState("loading");
+    try {
+      const [title, summary] = await Promise.all([toTurkish(item.title), item.summary ? toTurkish(item.summary) : ""]);
+      translations.set((p) => [{ url: item.url, title, summary }, ...p].slice(0, 100));
+      setTurkish(true);
+      setState("idle");
+    } catch (e) {
+      setState(e instanceof QuotaError ? "quota" : "failed");
+    }
+  };
+
+  return (
+    <li className="border-b border-line p-3 last:border-0">
+      <a href={item.url} target="_blank" rel="noopener noreferrer" lang={lang} className="font-medium hover:underline">
+        {shown.title}
+      </a>
+      {shown.summary && (
+        <p lang={lang} className="mt-1 line-clamp-3 text-sm text-muted">
+          {shown.summary}
+        </p>
+      )}
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-muted">
+        <span className={`font-semibold ${LABEL[item.sentiment][1]}`}>{LABEL[item.sentiment][0]}</span>
+        <span>{item.source}</span>
+        {now > 0 && <span>{ago(item.time, now)}</span>}
+        {tags.length > 0 && <span>{tags.join(", ")}</span>}
+        <button onClick={translate} disabled={state === "loading"} className="min-h-9 cursor-pointer text-accent hover:underline">
+          {state === "loading" ? "Çevriliyor…" : lang === "tr" ? "Orijinalini göster" : "Türkçeye çevir"}
+        </button>
+        {lang === "tr" && <span>otomatik çeviri</span>}
+      </div>
+      {(state === "failed" || state === "quota") && (
+        <p role="alert" className="text-xs text-warn">
+          {state === "quota" ? "Bugünkü ücretsiz çeviri hakkı doldu." : "Çeviri alınamadı, tekrar deneyebilirsin."}{" "}
+          <a
+            href={googleTranslateUrl(`${item.title}\n\n${item.summary}`)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-accent underline"
+          >
+            Google Çeviri’de aç
+          </a>
+        </p>
+      )}
+    </li>
+  );
+}
+
 /** News for one coin, or for the whole watchlist. */
 export function NewsPanel({ base }: { base?: string }) {
   const { data, error } = useNews();
@@ -70,22 +137,7 @@ export function NewsPanel({ base }: { base?: string }) {
           {items.length ? (
             <ul className="max-h-[70vh] overflow-y-auto">
               {items.map((n) => (
-                <li key={n.url} className="border-b border-line p-3 last:border-0">
-                  <a href={n.url} target="_blank" rel="noopener noreferrer" lang="en" className="font-medium hover:underline">
-                    {n.title}
-                  </a>
-                  {n.summary && (
-                    <p lang="en" className="mt-1 line-clamp-2 text-sm text-muted">
-                      {n.summary}
-                    </p>
-                  )}
-                  <p className="mt-1.5 flex flex-wrap gap-x-3 text-xs text-muted">
-                    <span className={`font-semibold ${LABEL[n.sentiment][1]}`}>{LABEL[n.sentiment][0]}</span>
-                    <span>{n.source}</span>
-                    {now > 0 && <span>{ago(n.time, now)}</span>}
-                    {!base && <span>{n.tags.join(", ")}</span>}
-                  </p>
-                </li>
+                <NewsRow key={n.url} item={n} tags={base ? [] : n.tags} now={now} />
               ))}
             </ul>
           ) : (

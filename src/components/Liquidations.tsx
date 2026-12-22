@@ -37,11 +37,11 @@ export function LiquidationPanel({ id, rows = 50 }: { id?: string; rows?: number
         <dl className="grid grid-cols-2 gap-3">
           <div>
             <dt className="text-xs text-muted">Long likidasyon</dt>
-            <dd className="num text-lg font-semibold text-down">{usd(sums.long)} USDT</dd>
+            <dd className="num text-lg font-semibold text-down">{usd(sums.long)}</dd>
           </div>
           <div className="text-right">
             <dt className="text-xs text-muted">Short likidasyon</dt>
-            <dd className="num text-lg font-semibold text-up">{usd(sums.short)} USDT</dd>
+            <dd className="num text-lg font-semibold text-up">{usd(sums.short)}</dd>
           </div>
         </dl>
         <div aria-hidden className="flex h-1.5 overflow-hidden rounded bg-raised">
@@ -58,7 +58,7 @@ export function LiquidationPanel({ id, rows = 50 }: { id?: string; rows?: number
           <select value={min} onChange={(e) => setSetting("minLiquidation", +e.target.value)} className="field w-auto">
             {FILTERS.map((f) => (
               <option key={f} value={f}>
-                {f ? `${f.toLocaleString("en-US")} USDT` : "Tümü"}
+                {f ? `$${f.toLocaleString("en-US")}` : "Tümü"}
               </option>
             ))}
           </select>
@@ -73,7 +73,7 @@ export function LiquidationPanel({ id, rows = 50 }: { id?: string; rows?: number
                 {!id && <th className="px-2 text-left font-normal">Coin</th>}
                 <th className="px-2 text-left font-normal">Yön</th>
                 <th className="px-2 text-right font-normal">Fiyat</th>
-                <th className="px-3 text-right font-normal">USDT</th>
+                <th className="px-3 text-right font-normal">Tutar</th>
               </tr>
             </thead>
             <tbody>
@@ -93,7 +93,7 @@ export function LiquidationPanel({ id, rows = 50 }: { id?: string; rows?: number
                     <td className={`px-2 ${e.side === "long" ? "text-down" : "text-up"}`}>
                       {e.side === "long" ? "Long" : "Short"}
                     </td>
-                    <td className="num px-2 text-right">{coin ? price(e.price, coin.decimals) : e.price}</td>
+                    <td className="num px-2 text-right">{coin ? price(e.price, coin.decimals) : `$${e.price}`}</td>
                     <td className={`num px-3 text-right ${large ? "font-bold text-warn" : ""}`}>{usd(e.usd)}</td>
                   </tr>
                 );

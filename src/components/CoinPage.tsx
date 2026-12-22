@@ -206,6 +206,10 @@ function CoinView({ coin }: { coin: Coin }) {
               overlay={overlay}
               onPrice={(p) => t && putTickers([[coin.id, { ...t, price: p }]])}
             />
+            <p className="border-t border-line px-3 py-2 text-xs text-muted">
+              Veri: Binance {coin.market === "futures" ? "USDT-M vadeli" : "spot"} piyasası, canlı. Grafik aracı: TradingView
+              Lightweight Charts. Saatler Türkiye saatidir.
+            </p>
           </section>
           {coin.market === "futures" ? (
             <LiquidationPanel id={coin.id} />

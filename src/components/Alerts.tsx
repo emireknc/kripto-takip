@@ -82,7 +82,7 @@ export function AlertsPanel({ coin, current }: { coin?: Coin; current?: number }
                 required
                 value={target}
                 onChange={(e) => setTarget(e.target.value)}
-                placeholder={current ? `Güncel: ${current.toFixed(coin.decimals)}` : ""}
+                placeholder={current ? `Güncel: ${price(current, coin.decimals)}` : ""}
                 className="field num mt-0.5 text-base sm:text-sm"
               />
             </label>

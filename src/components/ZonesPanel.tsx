@@ -55,7 +55,7 @@ export function ZonesPanel({ coin, bins, current }: { coin: Coin; bins: LiqBin[]
           {list("short", "Short likidasyonları (fiyatın üstünde)", "text-accent")}
           {list("long", "Long likidasyonları (fiyatın altında)", "text-warn")}
           <p className="text-xs text-muted">
-            En yoğun üç bölge, tahmini USDT büyüklüğü. Grafiğin sağındaki çubuklar tüm dağılımı gösterir.
+            En yoğun üç bölge, tahmini dolar büyüklüğü. Grafiğin sağındaki çubuklar tüm dağılımı gösterir.
           </p>
         </div>
       )}

@@ -7,7 +7,7 @@ import { calculateRisk } from "@/lib/liquidation";
 import type { Coin, Side } from "@/lib/types";
 import { Info, Panel } from "./ui";
 
-const money = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (v: number) => price(v, 2);
 
 function Field({ label, value, onChange, hint }: { label: string; value: string; onChange: (v: string) => void; hint?: string }) {
   return (
@@ -89,11 +89,11 @@ export function RiskPanel({ coin, current }: { coin: Coin; current: number | und
             label="Giriş fiyatı"
             value={entry}
             onChange={setEntry}
-            hint={current ? `Güncel: ${current.toFixed(coin.decimals)}` : ""}
+            hint={current ? `Güncel: ${price(current, coin.decimals)}` : ""}
           />
           <Field label="Stop fiyatı" value={stop} onChange={setStop} hint="İsteğe bağlı" />
           <Field label="Kaldıraç (x)" value={leverage} onChange={setLeverage} />
-          <Field label="Teminat (USDT)" value={margin} onChange={setMargin} />
+          <Field label="Teminat ($)" value={margin} onChange={setMargin} />
           <Field label="Bakım teminatı oranı (%)" value={mmr} onChange={setMmr} />
         </div>
         {warning && (
@@ -105,7 +105,7 @@ export function RiskPanel({ coin, current }: { coin: Coin; current: number | und
           <dl className="num space-y-1 text-sm [&>div]:flex [&>div]:justify-between [&_dt]:text-muted">
             <div>
               <dt>Pozisyon büyüklüğü</dt>
-              <dd>{money(result.size)} USDT</dd>
+              <dd>{money(result.size)}</dd>
             </div>
             <div>
               <dt>Tahmini likidasyon fiyatı</dt>
@@ -122,9 +122,7 @@ export function RiskPanel({ coin, current }: { coin: Coin; current: number | und
                     ? "Olası kayıp (likidasyon)"
                     : `Stopta kayıp (${money(result.fees!)} komisyon dahil)`}
                 </dt>
-                <dd className="font-semibold text-down">
-                  -{money(result.stopBeyondLiquidation ? +margin : result.stopLoss)} USDT
-                </dd>
+                <dd className="font-semibold text-down">-{money(result.stopBeyondLiquidation ? +margin : result.stopLoss)}</dd>
               </div>
             )}
           </dl>

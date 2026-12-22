@@ -46,6 +46,7 @@ Binance is called directly from the visitor's browser. All endpoints below sent 
 - Futures streams (`wss://fstream.binance.com/market/stream`): klines, mark price, mini tickers, liquidations
 - Spot streams (`wss://stream.binance.com:9443/stream`): klines, mini tickers
 - News RSS, read on the server and cached for 150 seconds: CoinDesk, Cointelegraph, Decrypt, CryptoSlate, The Block, Bitcoin Magazine
+- News translation, only when the visitor presses the button: MyMemory (`api.mymemory.translated.net`), called from the browser without a key
 - Calendar: Federal Reserve, BEA, and the White House schedule of principal economic indicators for 2027 (CPI and employment)
 
 ### Editing the calendar
@@ -68,4 +69,4 @@ Each entry in `events.json` has a local `date` and `time` with its `timeZone`; t
 - The chart loads the last 1,000 candles and does not load older ones when scrolling back.
 - Coins with a futures market show futures only; there is no switch to their spot chart.
 - The risk calculator does not know the exact maintenance margin tier of each coin, because Binance requires an account for it. The rate can be edited.
-- News is in English, and its labels come from simple keyword rules that are often wrong.
+- News is in English with a translate button. The free translation service has a daily limit per visitor; after that the page offers a Google Translate link. Machine translations can be wrong. News labels come from simple keyword rules that are often wrong.

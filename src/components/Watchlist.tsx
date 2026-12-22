@@ -41,14 +41,14 @@ function Row({ id }: { id: string }) {
           <span className="text-xs text-muted">{entry?.error ? "Yüklenemedi" : "…"}</span>
         )}
       </td>
-      <td className="w-10 p-0">
+      <td className="w-10 p-0 sm:w-20">
         <button
           onClick={() => toggleWatch(id)}
           aria-label={`${base} takip listesinden çıkar`}
           title="Listeden çıkar"
           className="btn-icon"
         >
-          ✕
+          ✕ <span className="ml-1 hidden text-xs sm:inline">Çıkar</span>
         </button>
       </td>
     </tr>
@@ -106,7 +106,7 @@ export function Watchlist() {
               {head("volume", "Coin, hacim", "text-left sm:hidden")}
               {head("price", "Fiyat")}
               {head("change", "24 sa")}
-              {head("volume", "Hacim (USDT)", "hidden sm:table-cell")}
+              {head("volume", "Hacim", "hidden sm:table-cell")}
               {head("score", "Yön")}
               <th>
                 <span className="sr-only">Çıkar</span>
@@ -120,8 +120,11 @@ export function Watchlist() {
           </tbody>
         </table>
       ) : (
-        <Message>Listen boş. Yukarıdan coin arayıp + ile ekleyebilirsin.</Message>
+        <Message>Listen boş.</Message>
       )}
+      <p className="border-t border-line px-3 py-2 text-xs text-muted">
+        Eklemek için yukarıdaki kutuda coin ara ve + işaretine bas. Çıkarmak için ✕ işaretine bas.
+      </p>
     </Panel>
   );
 }
