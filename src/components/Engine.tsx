@@ -7,7 +7,7 @@ import { DIRECTION_LABEL } from "@/components/ui";
 import { price as fmtPrice } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import type { Direction } from "@/lib/types";
-import { alerts, dismissToast, isHit, notify, removeAlert, toasts } from "@/state/alerts";
+import { alerts, directionChanges, dismissToast, isHit, notify, removeAlert, toasts } from "@/state/alerts";
 import { analyses, analysisKey, startAnalyses, track } from "@/state/analyses";
 import { addLiquidation, liquidations, toLiquidation, type ForceOrder } from "@/state/liquidations";
 import { coins, getTicker, putTickers, startMarket, tickerVersion } from "@/state/market";
@@ -89,14 +89,10 @@ export function Engine() {
     const stops = watched.map((id) => track(analysisKey(id, "15m")));
     const seen = new Map<string, Direction>();
     const check = () => {
-      for (const id of watched) {
-        const now = analyses.get()[analysisKey(id, "15m")]?.data?.score.direction;
-        if (!now) continue;
-        const before = seen.get(id);
-        seen.set(id, now);
-        if (before && before !== now && settings.get().directionAlerts)
-          void notify(`${id.replace(/USDT$/, "")} yönü değişti (15m)`, `${DIRECTION_LABEL[before]} → ${DIRECTION_LABEL[now]}`);
-      }
+      const changes = directionChanges(seen, watched, (id) => analyses.get()[analysisKey(id, "15m")]?.data?.score.direction);
+      if (!settings.get().directionAlerts) return;
+      for (const { id, from, to } of changes)
+        void notify(`${id.replace(/USDT$/, "")} yönü değişti (15m)`, `${DIRECTION_LABEL[from]} → ${DIRECTION_LABEL[to]}`);
     };
     check();
     stops.push(analyses.subscribe(check));

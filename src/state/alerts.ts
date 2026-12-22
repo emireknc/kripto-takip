@@ -1,4 +1,5 @@
 import { createPersistentStore, createStore } from "@/lib/store";
+import type { Direction } from "@/lib/types";
 
 export interface PriceAlert {
   key: string;
@@ -16,6 +17,22 @@ export const addAlert = (id: string, target: number, current: number) =>
 export const removeAlert = (key: string) => alerts.set((p) => p.filter((a) => a.key !== key));
 
 export const isHit = (a: PriceAlert, price: number) => (a.when === "above" ? price >= a.price : price <= a.price);
+
+/**
+ * Labels that differ from the last ones seen. Updates `seen`; a coin's first
+ * label is remembered without counting as a change.
+ */
+export function directionChanges(seen: Map<string, Direction>, ids: string[], read: (id: string) => Direction | undefined) {
+  const changes: { id: string; from: Direction; to: Direction }[] = [];
+  for (const id of ids) {
+    const to = read(id);
+    if (!to) continue;
+    const from = seen.get(id);
+    seen.set(id, to);
+    if (from && from !== to) changes.push({ id, from, to });
+  }
+  return changes;
+}
 
 export interface Toast {
   key: number;
