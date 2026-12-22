@@ -10,14 +10,22 @@ export interface DigestTopic {
   headlines: NewsItem[];
 }
 
+export interface CoinNews {
+  base: string;
+  count: number;
+  up: number;
+  down: number;
+  mood: Sentiment;
+}
+
 export interface Digest {
   total: number;
   counts: Record<Sentiment, number>;
   mood: Sentiment;
   overview: string;
   topics: DigestTopic[];
-  /** Coins from the given list, most mentioned first. */
-  coins: { base: string; count: number }[];
+  /** Coins from the given list, most mentioned first; coins without news come last. */
+  coins: CoinNews[];
 }
 
 const DAY = 86_400_000;
@@ -135,8 +143,10 @@ export function summarizeDay(items: NewsItem[], now: number, bases: string[] = [
       return { name, count: list.length, mood: topicMood, effect: effect[topicMood], headlines: list.slice(0, 3) };
     }).sort((a, b) => b.count - a.count),
     coins: bases
-      .map((base) => ({ base, count: recent.filter((n) => mentions(base, `${n.title} ${n.summary}`)).length }))
-      .filter((c) => c.count)
+      .map((base) => {
+        const own = recent.filter((n) => mentions(base, `${n.title} ${n.summary}`));
+        return { base, count: own.length, up: count(own, "up"), down: count(own, "down"), mood: moodOf(own) };
+      })
       .sort((a, b) => b.count - a.count),
   };
 }

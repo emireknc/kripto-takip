@@ -33,8 +33,9 @@ it("groups the last 24 hours by topic, largest first", () => {
     ["Güvenlik ve saldırılar", 1, "neutral"],
   ]);
   expect(d.coins).toEqual([
-    { base: "BTC", count: 1 },
-    { base: "ETH", count: 1 },
+    { base: "BTC", count: 1, up: 0, down: 1, mood: "neutral" },
+    { base: "ETH", count: 1, up: 0, down: 1, mood: "neutral" },
+    { base: "SOL", count: 0, up: 0, down: 0, mood: "neutral" },
   ]);
 });
 

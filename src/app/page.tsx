@@ -11,8 +11,8 @@ export default function Home() {
       <div className="min-w-0 space-y-3">
         <Watchlist />
         <Suggestions />
-        <DailyDigest />
         <NewsPanel />
+        <DailyDigest />
       </div>
       <div className="space-y-3">
         <Calendar />
