@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { fundingHours, loadFunding, type Funding } from "@/lib/binance/api";
+import { fundingHours, loadFunding, multipliedContract, type Funding } from "@/lib/binance/api";
 import { FUTURES_MARKET, openStream } from "@/lib/binance/ws";
-import { multipliedContract } from "@/lib/binance/api";
 import { countdown, percent, price } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import { TIMEFRAMES, type Coin, type Timeframe } from "@/lib/types";
@@ -13,6 +12,8 @@ import { coins, putTickers, untilDone, useTicker } from "@/state/market";
 import { setSetting, settings, type Settings } from "@/state/settings";
 import { Chart, EMA_COLORS } from "./Chart";
 import type { Overlay } from "./chartPrimitives";
+import { BacktestPanel } from "./BacktestPanel";
+import { LevelsPanel, ScorePanel } from "./ScorePanel";
 import { WatchButton } from "./Search";
 import { DirectionBadge, Message, useNow } from "./ui";
 
@@ -94,16 +95,21 @@ const TOGGLES: { key: keyof Settings & ("ema20" | "ema50" | "ema200" | "rsi" | "
   { key: "ema200", label: "EMA 200", color: EMA_COLORS.ema200 },
   { key: "rsi", label: "RSI" },
   { key: "macd", label: "MACD" },
+  { key: "levels", label: "Destek/direnç" },
 ];
 
 function CoinView({ coin }: { coin: Coin }) {
   const [tf, setTf] = useState<Timeframe>("15m");
   const analysisTf = tf === "1m" ? "5m" : tf;
-  const { data } = useAnalysis(coin.id, analysisTf);
+  const entry = useAnalysis(coin.id, analysisTf);
+  const { data } = entry;
   const t = useTicker(coin.id);
   const prefs = useStore(settings);
 
-  const overlay = useMemo<Overlay>(() => ({ levels: null, bins: null }), []);
+  const overlay = useMemo<Overlay>(
+    () => ({ levels: (prefs.levels && data?.levels) || null, bins: null }),
+    [data, prefs.levels],
+  );
 
   return (
     <div className="space-y-3">
@@ -125,6 +131,8 @@ function CoinView({ coin }: { coin: Coin }) {
         </dl>
       </div>
 
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
+        <div className="min-w-0 space-y-3">
       <section className="overflow-hidden rounded-lg border border-line bg-panel">
         <div className="flex flex-wrap items-center gap-x-4 border-b border-line px-1 py-1">
           <div role="group" aria-label="Zaman dilimi" className="flex">
@@ -152,6 +160,13 @@ function CoinView({ coin }: { coin: Coin }) {
           onPrice={(p) => t && putTickers([[coin.id, { ...t, price: p }]])}
         />
       </section>
+        </div>
+        <div className="space-y-3">
+          <ScorePanel coin={coin} tf={tf} entry={entry} />
+          <LevelsPanel coin={coin} data={data} />
+          <BacktestPanel key={analysisTf} coin={coin} tf={analysisTf} />
+        </div>
+      </div>
     </div>
   );
 }

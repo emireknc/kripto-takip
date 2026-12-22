@@ -94,7 +94,7 @@ export function momentumAt(s: Series, i: number): Reading | null {
   const growing = Math.abs(h) >= Math.abs(prev) && Math.sign(h) === Math.sign(prev);
   const macdPart = Math.sign(h) * (growing ? 1 : 0.5);
   const macdText =
-    h === 0 ? "MACD nötr" : `MACD ${h > 0 ? "pozitif" : "negatif"} ve ${growing ? "güçleniyor" : "zayıf"}`;
+    h === 0 ? "MACD nötr" : `MACD ${h > 0 ? "pozitif" : "negatif"}, ${growing ? "güçleniyor" : "güç kaybediyor"}`;
   return { value: (rsiPart + macdPart) / 2, reason: `RSI ${r.toFixed(0)}${note}; ${macdText}.` };
 }
 
