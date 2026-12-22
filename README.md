@@ -17,7 +17,7 @@ npm run build
 
 ## Deploying
 
-The site runs on Vercel's free plan. `vercel.json` puts the server function in Frankfurt (`fra1`).
+The site runs on Vercel's free plan at https://kripto-takip-sable.vercel.app. Anyone with the link can open it; search engines are asked not to list it. `vercel.json` puts the server function in Frankfurt (`fra1`).
 
 ```
 npx vercel login
