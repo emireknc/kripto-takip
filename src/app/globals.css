@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+}
+
+@theme {
+  --color-bg: #0c1017;
+  --color-panel: #121821;
+  --color-raised: #1c2430;
+  --color-line: #242e3c;
+  --color-ink: #dde3ec;
+  --color-muted: #8d99ab;
+  --color-accent: #6ea8fe;
+  --color-up: #2ebd85;
+  --color-down: #f6465d;
+  --color-warn: #f0b04a;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+@utility num {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility btn-icon {
+  display: inline-flex;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.375rem;
+  color: var(--color-muted);
+  cursor: pointer;
+  &:hover {
+    background: var(--color-raised);
+    color: var(--color-ink);
+  }
+}
+
+@utility chip {
+  min-height: 2.25rem;
+  padding: 0 0.625rem;
+  border-radius: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--color-muted);
+  cursor: pointer;
+  &:hover {
+    background: var(--color-raised);
+  }
+  &[aria-pressed="true"] {
+    background: var(--color-raised);
+    color: var(--color-ink);
+    font-weight: 600;
+  }
+}
+
+@utility field {
+  width: 100%;
+  min-height: 2.5rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.375rem;
+  background: var(--color-bg);
+  padding: 0 0.625rem;
+  color: var(--color-ink);
+}
+
+@utility btn {
+  min-height: 2.5rem;
+  border-radius: 0.375rem;
+  background: var(--color-raised);
+  padding: 0 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  &:hover {
+    background: var(--color-line);
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}

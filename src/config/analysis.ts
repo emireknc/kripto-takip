@@ -1,0 +1,57 @@
+/** Every weight and threshold used by the analysis lives here. */
+export const SCORE_WEIGHTS = {
+  trend: 30,
+  momentum: 20,
+  higherTrend: 20,
+  volume: 10,
+  openInterest: 10,
+  crowd: 10,
+} as const;
+
+export const SCORE = {
+  longThreshold: 30,
+  shortThreshold: -30,
+  rsiPeriod: 14,
+  rsiOverbought: 75,
+  rsiOversold: 25,
+  /** Candles compared for price direction in the volume component. */
+  volumeRecent: 3,
+  volumeBaseline: 20,
+  /** Number of candles over which open interest and price changes are compared. */
+  oiLookback: 8,
+  /** Open interest changes smaller than this (in %) count as flat. */
+  oiFlatPct: 0.3,
+  /** Funding rates, normalised to 8 hours, in %. */
+  fundingHighPct: 0.05,
+  fundingLowPct: -0.03,
+  /** Long/short ratio is "extreme" relative to its own recent history. */
+  ratioExtremeZ: 2,
+} as const;
+
+export const LEVELS = {
+  swingWidth: 3,
+  mergeAtr: 0.5,
+  perSide: 3,
+} as const;
+
+export const LIQUIDATION = {
+  /** Share of new positions assumed at each leverage. An assumption, not data. */
+  leverages: [
+    { x: 10, share: 0.3 },
+    { x: 25, share: 0.3 },
+    { x: 50, share: 0.25 },
+    { x: 100, share: 0.15 },
+  ],
+  maintenanceRate: 0.005,
+  bins: 80,
+  /** Zones further than this from the price are not drawn. */
+  maxDistance: 0.15,
+} as const;
+
+/** Binance USDT-M taker fee for a regular (VIP 0) account, per side. */
+export const TAKER_FEE = 0.0005;
+
+export const BACKTEST = {
+  candles: 6000,
+  warmup: 200,
+} as const;

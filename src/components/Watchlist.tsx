@@ -1,0 +1,116 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { percent, price, usd } from "@/lib/format";
+import { useStore } from "@/lib/store";
+import { analyses, analysisKey } from "@/state/analyses";
+import { coins, getTicker, tickerVersion, useTicker } from "@/state/market";
+import { toggleWatch, watchlist } from "@/state/settings";
+import { DirectionBadge, Message, Panel } from "./ui";
+
+type SortKey = "name" | "price" | "change" | "volume" | "score";
+
+function Row({ id }: { id: string }) {
+  const { byId, list } = useStore(coins);
+  const coin = byId.get(id);
+  const t = useTicker(id);
+  const entry = useStore(analyses)[analysisKey(id, "15m")];
+  const base = coin?.base ?? id.replace(/USDT$/, "");
+  const score = entry?.data?.score;
+  return (
+    <tr className="border-b border-line last:border-0 hover:bg-raised/50">
+      <td className="p-0">
+        <Link href={`/coin/${encodeURIComponent(id)}`} className="flex min-h-12 flex-col justify-center px-3">
+          <span className="font-semibold">{base}</span>
+          <span className="text-xs text-muted">
+            {coin ? (coin.market === "futures" ? "Vadeli" : "Spot") : list.length ? "Artık işlem görmüyor" : ""}
+          </span>
+        </Link>
+      </td>
+      <td className="num px-2 text-right">{t && coin ? price(t.price, coin.decimals) : "—"}</td>
+      <td className={`num px-2 text-right ${t ? (t.change >= 0 ? "text-up" : "text-down") : ""}`}>{t ? percent(t.change) : "—"}</td>
+      <td className="num hidden px-2 text-right sm:table-cell">{t ? usd(t.volume) : "—"}</td>
+      <td className="px-2 text-right">
+        {score ? (
+          <DirectionBadge direction={score.direction} score={score.total} />
+        ) : (
+          <span className="text-xs text-muted">{entry?.error ? "Yüklenemedi" : "…"}</span>
+        )}
+      </td>
+      <td className="w-10 p-0">
+        <button onClick={() => toggleWatch(id)} aria-label={`${base} takip listesinden çıkar`} title="Listeden çıkar" className="btn-icon">
+          ✕
+        </button>
+      </td>
+    </tr>
+  );
+}
+
+export function Watchlist() {
+  const ids = useStore(watchlist);
+  const version = useStore(tickerVersion);
+  const scores = useStore(analyses);
+  const { error } = useStore(coins);
+  const [sort, setSort] = useState<{ key: SortKey; desc: boolean } | null>(null);
+
+  const sorted = useMemo(() => {
+    void version; // prices live outside React; the version marks a change
+    if (!sort) return ids;
+    const value = (id: string): number | string => {
+      if (sort.key === "name") return id;
+      if (sort.key === "score") return scores[analysisKey(id, "15m")]?.data?.score.total ?? -Infinity;
+      return getTicker(id)?.[sort.key] ?? -Infinity;
+    };
+    const dir = sort.desc ? -1 : 1;
+    return [...ids].sort((a, b) => {
+      const x = value(a);
+      const y = value(b);
+      return x === y ? 0 : x < y ? -dir : dir;
+    });
+  }, [ids, sort, version, scores]);
+
+  const head = (key: SortKey, label: string, className = "") => {
+    const active = sort?.key === key;
+    return (
+      <th aria-sort={active ? (sort.desc ? "descending" : "ascending") : "none"} className={`p-0 font-normal ${className}`}>
+        <button
+          onClick={() => setSort(active ? (sort.desc === (key !== "name") ? { key, desc: !sort.desc } : null) : { key, desc: key !== "name" })}
+          className={`min-h-9 w-full cursor-pointer px-2 text-xs hover:text-ink ${key === "name" ? "pl-3 text-left" : "text-right"} ${active ? "text-ink" : "text-muted"}`}
+        >
+          {label}
+          {active && (sort.desc ? " ↓" : " ↑")}
+        </button>
+      </th>
+    );
+  };
+
+  return (
+    <Panel title="Takip listesi" note="Yön: 15m, kapanmış mumlar">
+      {error && <Message error>Coin listesi yüklenemedi: {error} Yeniden deneniyor.</Message>}
+      {ids.length ? (
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-line">
+              {head("name", "Coin")}
+              {head("price", "Fiyat")}
+              {head("change", "24 sa")}
+              {head("volume", "Hacim (USDT)", "hidden sm:table-cell")}
+              {head("score", "Yön")}
+              <th>
+                <span className="sr-only">Çıkar</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map((id) => (
+              <Row key={id} id={id} />
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <Message>Listen boş. Yukarıdan coin arayıp + ile ekleyebilirsin.</Message>
+      )}
+    </Panel>
+  );
+}
