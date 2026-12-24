@@ -55,3 +55,23 @@ export const BACKTEST = {
   candles: 6000,
   warmup: 200,
 } as const;
+
+/** Learned suggestions: how much history is used and what counts as evidence. */
+export const LEARN = {
+  candles: 9000,
+  warmup: 220,
+  /** Target and stop distance in ATR, and the longest holding time in candles. */
+  targetAtr: 3,
+  stopAtr: 2,
+  maxHold: 48,
+  /** Share of history used for learning; the rest is only used for the exam. */
+  trainShare: 0.7,
+  /** Required probability above break-even before a trade counts as a signal. */
+  margin: 0.03,
+  /** Fewest exam trades, and standard errors the average must stay above zero. */
+  minTrades: 20,
+  confidence: 1.64,
+  /** Horizons in candles for the expected price range, which should hold this often. */
+  horizons: [4, 16, 48],
+  coverage: 0.8,
+} as const;

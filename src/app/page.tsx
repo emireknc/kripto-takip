@@ -1,5 +1,7 @@
 import { AlertsPanel } from "@/components/Alerts";
 import { Calendar } from "@/components/Calendar";
+import { JournalPanel } from "@/components/Journal";
+import { LearnedWatchlist } from "@/components/Learn";
 import { DailyDigest, NewsPanel } from "@/components/News";
 import { Suggestions } from "@/components/Suggestions";
 import { Watchlist } from "@/components/Watchlist";
@@ -10,12 +12,14 @@ export default function Home() {
       <h1 className="sr-only">Kripto takip listesi</h1>
       <div className="min-w-0 space-y-3">
         <Watchlist />
+        <LearnedWatchlist />
         <Suggestions />
         <NewsPanel />
         <DailyDigest />
       </div>
       <div className="space-y-3">
         <Calendar />
+        <JournalPanel />
         <AlertsPanel />
       </div>
     </div>

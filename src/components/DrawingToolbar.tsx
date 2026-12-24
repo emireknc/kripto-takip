@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import type { Tool } from "@/lib/drawings";
+import type { Drawing, Tool } from "@/lib/drawings";
 import { useStore } from "@/lib/store";
+import type { Coin } from "@/lib/types";
 import {
   clearDrawings,
   COLORS,
@@ -14,6 +15,7 @@ import {
   undoSteps,
   updateDrawing,
 } from "@/state/drawings";
+import { addTrade } from "@/state/journal";
 
 /** 24x24 stroke paths. */
 const TOOLS: { group: string; items: { tool: Tool; name: string; hint: string; icon: string }[] }[] = [
@@ -208,7 +210,10 @@ export function DrawingBar({ coinId, children }: { coinId: string; children?: Re
 }
 
 /** Floats over the chart, so choosing a tool never moves the chart itself. */
-export function DrawingOptions({ coinId }: { coinId: string }) {
+export function DrawingOptions({ coin }: { coin: Coin }) {
+  const coinId = coin.id;
+  // Remembers which exact box was written down, so moving it allows adding it again.
+  const [added, setAdded] = useState<{ drawing: Drawing; error: string | null } | null>(null);
   const ui = useStore(drawingUi);
   const list = useStore(drawings)[coinId] ?? NO_DRAWINGS;
   const active = ALL.find((t) => t.tool === ui.tool);
@@ -272,6 +277,22 @@ export function DrawingOptions({ coinId }: { coinId: string }) {
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
           className="field w-56 text-base sm:text-sm"
         />
+      )}
+      {selected && (selected.tool === "long" || selected.tool === "short") && (
+        <>
+          <button
+            disabled={added?.drawing === selected && !added.error}
+            onClick={() => setAdded({ drawing: selected, error: addTrade(coin, selected) })}
+            className="chip text-accent"
+          >
+            {added?.drawing === selected && !added.error ? "✓ Günlükte" : "Günlüğe ekle"}
+          </button>
+          {added?.drawing === selected && added.error && (
+            <span role="alert" className="text-xs text-warn">
+              {added.error}
+            </span>
+          )}
+        </>
       )}
       {selected && (
         <>

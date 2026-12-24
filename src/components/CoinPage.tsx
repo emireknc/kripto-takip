@@ -11,6 +11,8 @@ import { useAnalysis } from "@/state/analyses";
 import { coins, putTickers, untilDone, useTicker } from "@/state/market";
 import { recordVisit, setSetting, settings, type Settings } from "@/state/settings";
 import { BAND_COLOR, Chart, EMA_COLORS, VWAP_COLOR } from "./Chart";
+import { JournalPanel } from "./Journal";
+import { LearnPanel } from "./Learn";
 import { DrawingBar, DrawingOptions, DrawingRail } from "./DrawingToolbar";
 import type { Overlay } from "./chartPrimitives";
 import { liquidationZones } from "@/lib/liquidation";
@@ -236,7 +238,7 @@ function CoinView({ coin }: { coin: Coin }) {
                   className={full ? "min-w-0 flex-1" : "h-[56vh] min-h-80 min-w-0 flex-1 lg:h-[680px]"}
                   onPrice={(p) => t && putTickers([[coin.id, { ...t, price: p }]])}
                 />
-                <DrawingOptions coinId={coin.id} />
+                <DrawingOptions coin={coin} />
               </div>
             </div>
             <p className="border-t border-line px-3 py-2 text-xs text-muted">
@@ -255,6 +257,8 @@ function CoinView({ coin }: { coin: Coin }) {
         </div>
         <div className="space-y-3">
           <ScorePanel coin={coin} tf={tf} entry={entry} />
+          <LearnPanel key={`learn-${analysisTf}`} coin={coin} tf={analysisTf} />
+          <JournalPanel coin={coin} />
           <LevelsPanel coin={coin} data={data} />
           <ZonesPanel coin={coin} bins={bins} current={t?.price ?? data?.price ?? 0} />
           <RiskPanel coin={coin} current={t?.price} />

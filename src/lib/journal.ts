@@ -1,0 +1,121 @@
+import { TAKER_FEE } from "@/config/analysis";
+import type { Sentiment } from "./news/types";
+import type { Candle, Direction, Side } from "./types";
+
+/** A trade the visitor wrote down, frozen at that moment. */
+export interface Trade {
+  id: string;
+  coinId: string;
+  base: string;
+  decimals: number;
+  side: Side;
+  entry: number;
+  target: number;
+  stop: number;
+  added: number;
+  /** What the site said when the trade was added; null when unknown. */
+  score: number | null;
+  direction: Direction | null;
+  news: Sentiment | null;
+  status: "waiting" | "open" | "target" | "stop" | "manual";
+  filled?: number;
+  closed?: number;
+  exit?: number;
+  /** Candles before this time have been checked. */
+  checked: number;
+}
+
+export const isDone = (t: Trade) => t.status !== "waiting" && t.status !== "open";
+
+/** Why a trade cannot be written down, in Turkish; null when it is fine. */
+export function problem(side: Side, entry: number, target: number, stop: number): string | null {
+  const dir = side === "long" ? 1 : -1;
+  if (dir * (target - entry) <= 0) return "Hedef, girişin yanlış tarafında.";
+  if (dir * (entry - stop) <= 0) return "Stop, girişin yanlış tarafında.";
+  return null;
+}
+
+/** Follows the price candle by candle. When one candle touches both, the stop counts. */
+export function advance(trade: Trade, candles: Candle[]): Trade {
+  let t = trade;
+  const dir = t.side === "long" ? 1 : -1;
+  for (const c of candles) {
+    if (isDone(t)) break;
+    if (c.time < t.checked) continue;
+    t = { ...t, checked: c.closeTime + 1 };
+    const fresh = t.status === "waiting";
+    if (fresh) {
+      if (c.low > t.entry || c.high < t.entry) continue;
+      t = { ...t, status: "open", filled: c.time };
+    }
+    if (dir > 0 ? c.low <= t.stop : c.high >= t.stop) t = { ...t, status: "stop", closed: c.closeTime, exit: t.stop };
+    // In the candle of the entry the target may have come first, so it is not counted.
+    else if (!fresh && (dir > 0 ? c.high >= t.target : c.low <= t.target))
+      t = { ...t, status: "target", closed: c.closeTime, exit: t.target };
+  }
+  return t;
+}
+
+/** Result in R (1 = the amount risked), after fees. */
+export function resultR(t: Trade, exit = t.exit): number | null {
+  if (exit === undefined) return null;
+  const dir = t.side === "long" ? 1 : -1;
+  return (dir * (exit - t.entry) - TAKER_FEE * (t.entry + exit)) / Math.abs(t.entry - t.stop);
+}
+
+export interface Group {
+  label: string;
+  trades: number;
+  winRate: number;
+  averageR: number;
+}
+
+export interface Lessons {
+  all: Group | null;
+  groups: Group[];
+  notes: string[];
+}
+
+/** Groups need this many results before anything is said about them. */
+export const ENOUGH = { total: 10, group: 5 };
+
+/** What the finished trades have in common. */
+export function lessons(trades: Trade[]): Lessons {
+  const done = trades.flatMap((t) => {
+    const r = isDone(t) ? resultR(t) : null;
+    return r === null ? [] : [{ t, r }];
+  });
+  const group = (label: string, keep: (t: Trade) => boolean): Group | null => {
+    const list = done.filter((d) => keep(d.t));
+    if (!list.length) return null;
+    return {
+      label,
+      trades: list.length,
+      winRate: list.filter((d) => d.r > 0).length / list.length,
+      averageR: list.reduce((s, d) => s + d.r, 0) / list.length,
+    };
+  };
+  const newsSide = (t: Trade) => (t.news === "up" ? "long" : t.news === "down" ? "short" : null);
+  const groups = [
+    group("Long işlemler", (t) => t.side === "long"),
+    group("Short işlemler", (t) => t.side === "short"),
+    group("Yön puanıyla aynı yönde", (t) => t.direction === t.side),
+    group("Yön puanına ters", (t) => t.direction !== null && t.direction !== "neutral" && t.direction !== t.side),
+    group("Yön puanı nötrken", (t) => t.direction === "neutral"),
+    group("Haber havasıyla aynı yönde", (t) => newsSide(t) === t.side),
+    group("Haber havasına ters", (t) => newsSide(t) !== null && newsSide(t) !== t.side),
+  ].filter((g) => g !== null);
+
+  const notes: string[] = [];
+  if (done.length >= ENOUGH.total) {
+    const known = groups.filter((g) => g.trades >= ENOUGH.group).sort((a, b) => a.averageR - b.averageR);
+    const [worst, best] = [known[0], known.at(-1)];
+    if (worst && worst.averageR < 0)
+      notes.push(
+        `En çok kaybettiren: ${worst.label.toLocaleLowerCase("tr")}, işlem başına ortalama ${worst.averageR.toFixed(2)}R.`,
+      );
+    if (best && best.averageR > 0)
+      notes.push(`En iyi giden: ${best.label.toLocaleLowerCase("tr")}, işlem başına ortalama +${best.averageR.toFixed(2)}R.`);
+  }
+  return { all: group("Toplam", () => true), groups, notes };
+}
