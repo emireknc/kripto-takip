@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Panel } from "@/components/ui";
 import manifest from "../../../extension/manifest.json";
 
@@ -33,6 +34,11 @@ export default function Page() {
       <p>
         CoinGlass’ta Long veya Short kutusu çizdiğinde yanında stopa ve likidasyona değme ihtimalini (tahmini), beklenen fiyat
         aralığını ve o coinin haberlerini gösterir. Bilgisayarda Opera, Chrome ve Edge içindir, telefonda çalışmaz.
+      </p>
+      <p>
+        <Link href="/eklenti/demo" className="text-accent underline">
+          Nasıl çalıştığını adım adım gör
+        </Link>
       </p>
       <Panel title="Kurulum">
         <ol className="list-decimal space-y-3 p-3 pl-9">
