@@ -1,30 +1,14 @@
 import { LEARN } from "@/config/analysis";
-import { SERVER_RECORD, SUPABASE_URL } from "@/config/server";
+import { SERVER_RECORD } from "@/config/server";
 import { loadClosedKlines, loadKlines, serverNow } from "./binance/api";
 import { learn } from "./learn";
 import { estimateId, estimates, fresh, settle, type Estimate } from "./scorecard";
+import { followTrades } from "./serverJournal";
+import { db, PAGE } from "./supabase";
 import { touchChance } from "./touch";
-
-/** Runs on the server only: it needs the secret key. */
-async function db(path: string, method = "GET", body?: unknown, prefer = ""): Promise<Response> {
-  const key = process.env.SUPABASE_SECRET_KEY;
-  if (!key) throw new Error("SUPABASE_SECRET_KEY is missing");
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
-    method,
-    cache: "no-store",
-    signal: AbortSignal.timeout(20_000),
-    headers: { apikey: key, "content-type": "application/json", ...(prefer && { prefer }) },
-    ...(body !== undefined && { body: JSON.stringify(body) }),
-  });
-  if (!res.ok) throw new Error(`Supabase ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  return res;
-}
 
 const read = async (query: string): Promise<Estimate[]> =>
   ((await (await db(`estimates?select=data&${query}`)).json()) as { data: Estimate }[]).map((r) => r.data);
-
-/** Supabase answers with at most 1,000 rows at a time. */
-const PAGE = 1000;
 
 export async function sharedEstimates(): Promise<Estimate[]> {
   const pages = Array.from({ length: SERVER_RECORD.shown / PAGE }, (_, i) => i * PAGE);
@@ -87,5 +71,7 @@ export async function runRecord() {
   }
   // Nothing worked: let the next hourly call try again.
   if (failed === coins.length) await db("runs?id=eq.1", "PATCH", { slot: slot - 1 });
-  return { settled, written, errors };
+  // The journal is separate: a problem there does not undo the record.
+  const trades = await followTrades().catch((e) => ({ followed: 0, errors: [String(e)] }));
+  return { settled, written, followed: trades.followed, errors: [...errors, ...trades.errors] };
 }

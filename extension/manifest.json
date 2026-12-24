@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Kripto Takip - CoinGlass risk paneli",
+  "short_name": "Kripto Takip",
+  "version": "1.0.0",
+  "description": "CoinGlass Legend'da çizdiğin Long/Short kutusunu okur, riskini yanında gösterir. İşlem açmaz.",
+  "minimum_chrome_version": "111",
+  "permissions": ["storage"],
+  "content_scripts": [
+    { "matches": ["https://www.coinglass.com/*"], "js": ["reader.js"], "run_at": "document_idle", "world": "MAIN" },
+    { "matches": ["https://www.coinglass.com/*"], "js": ["panel.js"], "run_at": "document_idle" }
+  ]
+}

@@ -34,6 +34,9 @@ export const LEVELS = {
   perSide: 3,
 } as const;
 
+/** When a coin counts as standing at a level: touches needed, and distance in ATR. */
+export const SCAN = { minTouches: 3, reachAtr: 0.5 } as const;
+
 export const LIQUIDATION = {
   /** Share of new positions assumed at each leverage. An assumption, not data. */
   leverages: [

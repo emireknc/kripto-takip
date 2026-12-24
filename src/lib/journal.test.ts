@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advance, lessons, problem, resultR, type Trade } from "./journal";
+import { advance, lessons, newer, parseTrade, problem, resultR, type Trade } from "./journal";
 import type { Candle } from "./types";
 
 const M = 60_000;
@@ -60,4 +60,30 @@ it("says nothing about patterns until there are enough results", () => {
   expect(l.all).toMatchObject({ trades: 11, winRate: 6 / 11 });
   expect(l.notes[0]).toContain("yön puanına ters");
   expect(l.notes[1]).toContain("yön puanıyla aynı yönde");
+});
+
+describe("keeping two copies of a journal the same", () => {
+  it("prefers the finished, then the earlier close, then the one checked last", () => {
+    const open = trade({ status: "open", checked: 5 });
+    const closed = trade({ status: "manual", closed: 9, exit: 104, checked: 3 });
+    expect(newer(open, closed)).toBe(closed);
+    expect(newer(closed, trade({ status: "stop", closed: 7, exit: 95 })).status).toBe("stop");
+    expect(newer(open, trade({ checked: 6 })).checked).toBe(6);
+    expect(newer(open, { ...open })).toBe(open);
+  });
+  it("keeps known fields of a valid trade and refuses the rest", () => {
+    const id = "0b7f1c52-4a5e-4c1d-9a43-0d7a54a0c1aa";
+    expect(parseTrade({ ...trade({ id }), extra: "x" })).toEqual(trade({ id }));
+    expect(parseTrade({ ...trade({ id }), entry: "1" })).toBeNull();
+    expect(parseTrade({ ...trade({ id }), coinId: "BTC&limit=1" })).toBeNull();
+    expect(parseTrade(trade())).toBeNull();
+  });
+});
+
+it("reports coins, hours and drawings only after ten results", () => {
+  // 1970-01-01 03:00 in Turkey.
+  const win = trade({ status: "target", exit: 110, tools: ["trendLine", "unknown"] });
+  const labels = (n: number) => lessons(Array(n).fill(win)).groups.map((g) => g.label);
+  expect(labels(9)).not.toContain("Coin: BTC");
+  expect(labels(10)).toEqual(expect.arrayContaining(["Coin: BTC", "Gece (00-06)", "Trend çizgisi çizdiğinde"]));
 });

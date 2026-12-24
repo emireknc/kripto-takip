@@ -17,7 +17,7 @@ import { LearnPanel } from "./Learn";
 import { ScorecardPanel } from "./Scorecard";
 import { DrawingBar, DrawingOptions, DrawingRail } from "./DrawingToolbar";
 import type { Overlay } from "./chartPrimitives";
-import { liquidationZones } from "@/lib/liquidation";
+import { useZones } from "@/state/zones";
 import { AlertsPanel } from "./Alerts";
 import { NewsPanel } from "./News";
 import { LiquidationPanel } from "./Liquidations";
@@ -122,20 +122,6 @@ const TOGGLES: {
   { key: "zones", label: "Likidasyon (tahmini)", futuresOnly: true },
 ];
 
-/** Lowest and highest price seen since `asOf`; NaN before the first price. */
-function useRange(id: string, asOf: number | undefined): [number, number] {
-  const p = useTicker(id)?.price ?? NaN;
-  const [range, setRange] = useState({ asOf, low: p, high: p });
-  let next = range;
-  if (range.asOf !== asOf || Number.isNaN(range.low)) {
-    if (range.asOf !== asOf || !Number.isNaN(p)) next = { asOf, low: p, high: p };
-  } else if (p < range.low || p > range.high) {
-    next = { asOf, low: Math.min(p, range.low), high: Math.max(p, range.high) };
-  }
-  if (next !== range) setRange(next);
-  return [next.low, next.high];
-}
-
 function CoinView({ coin }: { coin: Coin }) {
   const [tf, setTf] = useState<Timeframe>("15m");
   const analysisTf = tf === "1m" ? "5m" : tf;
@@ -151,14 +137,7 @@ function CoinView({ coin }: { coin: Coin }) {
     if (seenDirection) recordVisit({ id: coin.id, direction: seenDirection, time: Date.now() });
   }, [coin.id, seenDirection]);
 
-  // Recomputed when a candle closes or the price leaves the last closed range.
-  const [low, high] = useRange(coin.id, data?.asOf);
-  const bins = useMemo(() => {
-    if (!data) return undefined;
-    if (!data.oi) return null;
-    // Both extremes since the last close can have crossed zones.
-    return liquidationZones(data.candles, data.oi, data.price, [low, high]);
-  }, [data, low, high]);
+  const bins = useZones(coin.id, data);
 
   // 1m candles are too short to learn from, so that chart has no forecast.
   const ahead = useLearned([coin], analysisTf)[coin.id].data?.forecast;

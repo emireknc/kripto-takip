@@ -19,3 +19,18 @@ alter table public.runs enable row level security;
 revoke all on public.estimates, public.runs from anon, authenticated;
 grant select, insert, update, delete on public.estimates to service_role;
 grant select, update on public.runs to service_role;
+
+-- The trade journal, one random code per person.
+create table public.trades (
+  code uuid not null,
+  id uuid not null,
+  done boolean not null default false,
+  removed boolean not null default false,
+  data jsonb not null,
+  updated_at timestamptz not null default now(),
+  primary key (code, id)
+);
+create index trades_open on public.trades (updated_at) where not done;
+alter table public.trades enable row level security;
+revoke all on public.trades from anon, authenticated;
+grant select, insert, update, delete on public.trades to service_role;

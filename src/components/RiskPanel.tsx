@@ -9,6 +9,8 @@ import { calculateRisk } from "@/lib/liquidation";
 import { RELEASES } from "@/lib/releases";
 import { touchChance } from "@/lib/touch";
 import { INTERVAL_MS, type Coin, type Side } from "@/lib/types";
+import { createPersistentStore, useStore } from "@/lib/store";
+import { addPosition, type Position } from "@/state/journal";
 import { useLearned } from "@/state/learned";
 import { Info, Panel } from "./ui";
 
@@ -95,12 +97,39 @@ function TouchChances(props: { coin: Coin; tf: AnalysisTimeframe; side: Side; st
   );
 }
 
-export function RiskPanel({ coin, tf, current }: { coin: Coin; tf: AnalysisTimeframe; current: number | undefined }) {
+/** Typed once, kept for every coin. */
+const amounts = createPersistentStore("risk.v1", { leverage: "10", margin: "100" }, (raw) => {
+  const r = raw as { leverage?: unknown; margin?: unknown } | null;
+  return { leverage: String(r?.leverage ?? "10"), margin: String(r?.margin ?? "100") };
+});
+
+/** `drawn` is a position box from the CoinGlass chart; it fills in the prices whenever it changes. */
+export function RiskPanel({
+  coin,
+  tf,
+  current,
+  drawn,
+}: {
+  coin: Coin;
+  tf: AnalysisTimeframe;
+  current: number | undefined;
+  drawn?: (Position & { decimals: number }) | null;
+}) {
   const [side, setSide] = useState<Side>("long");
   const [entry, setEntry] = useState("");
-  const [leverage, setLeverage] = useState("10");
-  const [margin, setMargin] = useState("100");
+  const { leverage, margin } = useStore(amounts);
   const [stop, setStop] = useState("");
+  const [target, setTarget] = useState("");
+  const [seen, setSeen] = useState<typeof drawn>(null);
+  if (drawn && drawn !== seen) {
+    setSeen(drawn);
+    setSide(drawn.side);
+    setEntry(drawn.entry.toFixed(drawn.decimals));
+    setTarget(drawn.target.toFixed(drawn.decimals));
+    setStop(drawn.stop.toFixed(drawn.decimals));
+  }
+  const [saved, setSaved] = useState<{ key: string; error: string | null } | null>(null);
+  const key = [side, entry, target, stop].join("|");
   // The real rate needs an account. Small coins have higher rates, so assume more for them.
   const [mmr, setMmr] = useState(["BTC", "ETH"].includes(coin.base) ? "0.5" : "1.5");
 
@@ -113,6 +142,12 @@ export function RiskPanel({ coin, tf, current }: { coin: Coin; tf: AnalysisTimef
     stop: stop === "" ? null : +stop,
     mmr: mmr === "" ? NaN : +mmr / 100,
   });
+
+  const save = () => {
+    const missing = !(entryPrice > 0 && +target > 0 && +stop > 0);
+    const position = { side, entry: entryPrice, target: +target, stop: +stop, tools: drawn?.tools };
+    setSaved({ key, error: missing ? "Günlük için giriş, hedef ve stop gerekli." : addPosition(coin, position) });
+  };
 
   const warning = !result
     ? "Tüm alanlara sıfırdan büyük değer gir. Kaldıraç en az 1 olmalı."
@@ -170,8 +205,13 @@ export function RiskPanel({ coin, tf, current }: { coin: Coin; tf: AnalysisTimef
             hint={current ? `Güncel: ${price(current, coin.decimals)}` : ""}
           />
           <Field label="Stop fiyatı" value={stop} onChange={setStop} hint="İsteğe bağlı" />
-          <Field label="Kaldıraç (x)" value={leverage} onChange={setLeverage} />
-          <Field label="Teminat ($)" value={margin} onChange={setMargin} />
+          <Field label="Hedef fiyatı" value={target} onChange={setTarget} hint="Günlük için" />
+          <Field
+            label="Kaldıraç (x)"
+            value={leverage}
+            onChange={(v) => amounts.set((p) => ({ ...p, leverage: v }))}
+          />
+          <Field label="Teminat ($)" value={margin} onChange={(v) => amounts.set((p) => ({ ...p, margin: v }))} />
           <Field label="Bakım teminatı oranı (%)" value={mmr} onChange={setMmr} />
         </div>
         {warning && (
@@ -214,6 +254,28 @@ export function RiskPanel({ coin, tf, current }: { coin: Coin; tf: AnalysisTimef
             liquidation={result.liquidation > 0 ? result.liquidationDistance : null}
           />
         )}
+        {result && current && Math.abs(entryPrice / current - 1) > 0.003 && (
+          <p className="text-sm text-muted">
+            Fiyat şu an girişte değil. İhtimaller, pozisyon girişten açıldıktan sonrası içindir; fiyatın girişe gelip gelmeyeceğini
+            söylemez.
+          </p>
+        )}
+        <div>
+          <button
+            onClick={save}
+            disabled={saved?.key === key && !saved.error}
+            className="btn w-full bg-accent/20 text-accent disabled:opacity-60"
+          >
+            {saved?.key === key && !saved.error ? "✓ Günlükte" : "Günlüğe ekle"}
+          </button>
+          {saved?.key === key && saved.error ? (
+            <p role="alert" className="mt-1 text-sm text-warn">
+              {saved.error}
+            </p>
+          ) : (
+            <p className="mt-1 text-xs text-muted">İşlem açmaz. Sonucu site izler.</p>
+          )}
+        </div>
       </div>
     </Panel>
   );

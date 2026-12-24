@@ -1,20 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo } from "react";
 import { percent, price, usd } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import { habit, suggest } from "@/lib/suggest";
-import { analyses, analysisKey, track } from "@/state/analyses";
-import { coins, getTicker, tickerVersion, useTicker } from "@/state/market";
+import { analyses, analysisKey } from "@/state/analyses";
+import { BUSIEST_TF, CHECKED, useBusiest } from "@/state/busiest";
+import { coins, useTicker } from "@/state/market";
 import { visits, watchlist } from "@/state/settings";
 import { WatchButton } from "./Search";
 import { DirectionBadge, Info, Message, Panel, useNow } from "./ui";
 
-const TF = "1h";
-/** Busiest coins checked. More would cost too many Binance requests. */
-const CHECKED = 20;
-const STABLE = new Set(["USDC", "FDUSD", "TUSD", "USDE", "USD1", "RLUSD", "DAI"]);
+const TF = BUSIEST_TF;
 
 function Row({ id, score, direction }: { id: string; score: number; direction: "long" | "short" | "neutral" }) {
   const coin = useStore(coins).byId.get(id);
@@ -41,33 +38,12 @@ function Row({ id, score, direction }: { id: string; score: number; direction: "
 }
 
 export function Suggestions() {
-  const { list } = useStore(coins);
-  const ready = useStore(tickerVersion) > 0 && list.length > 0;
   const watched = useStore(watchlist);
   const seen = useStore(visits);
   const results = useStore(analyses);
   const now = useNow();
 
-  // Fixed for the visit: re-ranking by volume every second would reload analyses.
-  const checked = useMemo(
-    () =>
-      ready
-        ? list
-            .filter((c) => c.market === "futures" && !c.tradfi && !STABLE.has(c.base))
-            .sort((a, b) => (getTicker(b.id)?.volume ?? 0) - (getTicker(a.id)?.volume ?? 0))
-            .slice(0, CHECKED)
-            .map((c) => c.id)
-        : [],
-    [ready, list],
-  );
-  const done = checked.filter((id) => results[analysisKey(id, TF)]).length;
-  // The watchlist comes first; then two coins at a time, so results appear one by one.
-  const watchlistReady = watched.every((id) => results[analysisKey(id, "15m")]);
-  const started = watchlistReady || done > 0 ? Math.min(checked.length, done + 2) : 0;
-  useEffect(() => {
-    const stops = checked.slice(0, started).map((id) => track(analysisKey(id, TF)));
-    return () => stops.forEach((s) => s());
-  }, [checked, started]);
+  const { checked, done } = useBusiest();
 
   const side = habit(seen, now);
   const items = suggest(

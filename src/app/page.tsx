@@ -4,6 +4,7 @@ import { JournalPanel } from "@/components/Journal";
 import { LearnedWatchlist } from "@/components/Learn";
 import { ScorecardPanel } from "@/components/Scorecard";
 import { DailyDigest, NewsPanel } from "@/components/News";
+import { LevelScan } from "@/components/LevelScan";
 import { Suggestions } from "@/components/Suggestions";
 import { Watchlist } from "@/components/Watchlist";
 
@@ -14,6 +15,7 @@ export default function Home() {
       <div className="min-w-0 space-y-3">
         <Watchlist />
         <LearnedWatchlist />
+        <LevelScan />
         <Suggestions />
         <NewsPanel />
         <DailyDigest />

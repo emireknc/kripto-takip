@@ -40,6 +40,10 @@ npx vercel --prod
 | `src/lib/journal.ts` | Trade journal: follows trades and finds patterns in the results |
 | `src/lib/scorecard.ts` | Live record: estimates written down before their outcome, checked afterwards |
 | `src/lib/serverRecord.ts` | The part of the live record that the server keeps in Supabase |
+| `extension/` | Browser extension for CoinGlass Legend: `reader.js` reads the chart, `panel.js` shows the site's panel |
+| `src/components/ExtensionPanel.tsx` | The page `/eklenti/panel` that the extension shows |
+| `src/lib/serverJournal.ts` | Stores journals under a random code and follows open trades on the server |
+| `src/lib/scan.ts` | Finds busy coins standing at an often-touched support or resistance |
 | `supabase/` | SQL for the tables and the hourly call |
 | `src/lib/drawings.ts` | Geometry of every drawing tool, shared by painting and clicking |
 | `src/components/drawingLayer.ts` | Paints drawings on the chart and handles mouse, touch and keyboard |
@@ -47,6 +51,15 @@ npx vercel --prod
 | `src/data/pastReleases.json` | Past US inflation, jobs and Fed dates the ranges learn from |
 | `src/data/events.json` | Economic calendar, editable by hand |
 | `src/data/coinNames.json` | Coin names used to match news |
+
+## The CoinGlass extension
+
+`extension/` works in Chromium browsers (Opera, Chrome, Edge). Visitors install it by hand from `/eklenti`; there is no store listing, so it does not update itself. The panel compares its version with `extension/manifest.json` and says when a newer one exists.
+
+- `reader.js` reads the coin, the interval and the visitor's own drawings from CoinGlass Legend's React state. That is not a public interface: a change on their side breaks it, and the panel then says so. It does not read CoinGlass market data; their terms forbid bulk extraction.
+- `panel.js` shows `/eklenti/panel` in a frame. Almost everything lives on the site, so most changes need no reinstall.
+- Nothing is saved until the visitor presses the save button. Journals are stored in the `trades` table under a random code that acts as the key: whoever has the code can read and change that journal.
+- After changing the extension, raise the version in the manifest and run `npm run pack:extension` (needs a `tar` that writes zip files, such as the one in Windows).
 
 ## Data sources
 
@@ -99,6 +112,9 @@ Each entry in `events.json` has a local `date` and `time` with its `timeZone`; t
 - Learned suggestions do not use news, because adding a year of daily news tone (GDELT) to a BTC test did not clearly help: the average error fell from 2.80% to 2.72% and direction hits from 56% to 51% over 57 days. News mood and the visitor's own trades appear only in the journal statistics; they do not change the model.
 - With many coins and timeframes, one can pass the exam by luck. "Kanıtlandı" is evidence, not a promise.
 - The server keeps the live record only for 8 coins on 1h, because one coin takes about 4 s of processor time and Vercel's free plan includes about 4 hours a month. Everything else is written only while the site is open and stays in that browser, which keeps the last 2,000 estimates, and does not separate results from before and after a change to the model.
+- Liquidation zones barely point to a direction: on 24 coins over 23 days the price reached the densest zone before the mirrored price in 52.9% of cases (95% range 49.8% to 56.2%). The panel shows the side together with that result.
+- Support and resistance did not beat a coin flip either: on 6 coins over 525 days the price bounced in 49.5% of cases (47.5% to 51.5%). The scanner says where to look, not what to do.
+- The server follows stored journal trades every four hours; an open page does it every 20 seconds.
 - The journal assumes fills exactly at the entry, target and stop. When a candle touches both target and stop, it counts as a stop. Price moves in the minute a trade is added are not checked.
 - Anyone whose network blocks Binance will see errors instead of data; the site does not route around that.
 - Binance publishes at most one liquidation per coin per second, so totals are lower than reality. They reset when the page reloads.

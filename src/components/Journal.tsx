@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { dateTime, price } from "@/lib/format";
-import { ENOUGH, isDone, lessons, resultR, type Trade } from "@/lib/journal";
+import { ENOUGH, isDone, lessons, resultR, UUID, type Trade } from "@/lib/journal";
 import { useStore } from "@/lib/store";
 import type { Coin } from "@/lib/types";
-import { closeTrade, journal, removeTrade } from "@/state/journal";
+import { closeTrade, connectJournal, journal, journalCode, removeTrade, syncFailed } from "@/state/journal";
 import { useTicker } from "@/state/market";
 import { Info, Message, Panel } from "./ui";
 
@@ -53,6 +53,72 @@ function TradeRow({ trade: t }: { trade: Trade }) {
   );
 }
 
+const LINK = "#gunluk=";
+
+/** Connects this browser to the journal of the extension, after asking. */
+function JournalLink() {
+  const code = useStore(journalCode);
+  const failed = useStore(syncFailed);
+  const [offered, setOffered] = useState<string | null>(null);
+  const [framed, setFramed] = useState(false);
+  useEffect(() => {
+    // Known only in the browser, so read after the first render.
+    const read = () => {
+      setFramed(window.parent !== window);
+      const found = location.hash.startsWith(LINK) ? location.hash.slice(LINK.length).toLowerCase() : "";
+      if (UUID.test(found) && found !== journalCode.get()) setOffered(found);
+    };
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, []);
+  const answer = (yes: boolean) => {
+    if (yes) connectJournal(offered);
+    setOffered(null);
+    history.replaceState(null, "", location.pathname);
+  };
+  if (offered)
+    return (
+      <div className="border-b border-line p-3 text-sm">
+        <p>
+          Bu bağlantı eklentideki günlüğü burada da açar. Bu tarayıcıdaki işlemler de o günlüğe eklenir ve sunucuda saklanır. Linki
+          kendi eklentinden açmadıysan bağlama.
+        </p>
+        <button onClick={() => answer(true)} className="chip text-accent">
+          Bağla
+        </button>
+        <button onClick={() => answer(false)} className="chip">
+          Vazgeç
+        </button>
+      </div>
+    );
+  if (!code) return null;
+  return (
+    <div className="border-b border-line px-3 py-2 text-xs text-muted">
+      {failed && (
+        <p role="status" className="text-warn">
+          Günlük sunucuya kaydedilemedi, bu tarayıcıda duruyor. Yeniden deneniyor.
+        </p>
+      )}
+      {framed ? (
+        <p>
+          <a href={`/${LINK}${code}`} target="_blank" rel="noopener" className="text-accent underline">
+            Günlüğün tamamını sitede aç
+          </a>{" "}
+          Bu linki paylaşma, açan herkes günlüğünü görür ve değiştirebilir.
+        </p>
+      ) : (
+        <p>
+          Eklentideki günlüğe bağlı.{" "}
+          <button onClick={() => connectJournal(null)} className="min-h-9 cursor-pointer text-accent hover:underline">
+            Bağlantıyı kes
+          </button>
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Trades for one coin, or all of them with what they have in common. */
 export function JournalPanel({ coin }: { coin?: Coin }) {
   const all = useStore(journal);
@@ -69,20 +135,23 @@ export function JournalPanel({ coin }: { coin?: Coin }) {
       action={
         <Info label="İşlem günlüğü nasıl çalışır?">
           <p>
-            Grafikte Long veya Short pozisyon kutusu çiz, kutuyu seç ve “Günlüğe ekle”ye bas. Giriş fiyatı şu anki fiyata çok
+            Risk hesaplayıcıya giriş, hedef ve stop yazıp “Günlüğe ekle”ye bas. Grafikte Long veya Short kutusu çizip de
+            ekleyebilirsin. Giriş fiyatı şu anki fiyata çok
             yakınsa işlem açık sayılır, değilse fiyatın girişe gelmesi beklenir.
           </p>
           <p>Site sonucu fiyattan kendisi izler. Kapalıyken geçen süreyi de sonradan tamamlar. Erken çıkarsan “Kapattım”a bas.</p>
           <p>
             Her işlemle birlikte o andaki yön puanı ve haber havası saklanır, hangi durumda kazandığın buradan çıkar. Site Binance
-            hesabını görmez, işlem açmaz. Günlük yalnızca bu tarayıcıda durur.
+            hesabını görmez, işlem açmaz. Günlük yalnızca bu tarayıcıda durur; CoinGlass eklentisinde ya da ona bağlıyken sunucuda da
+            saklanır ve sonuçlar site kapalıyken de izlenir.
           </p>
         </Info>
       }
     >
+      <JournalLink />
       {!list.length ? (
         <Message>
-          Henüz işlem yok. Grafikte Long veya Short pozisyon çizip “Günlüğe ekle”ye bas; site sonucu izler ve işlemlerinden
+          Henüz işlem yok. Risk hesaplayıcıda giriş, hedef ve stop yazıp “Günlüğe ekle”ye bas; site sonucu izler ve işlemlerinden
           öğrenir.
         </Message>
       ) : (

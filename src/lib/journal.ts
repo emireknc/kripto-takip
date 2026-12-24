@@ -1,11 +1,13 @@
 import { TAKER_FEE } from "@/config/analysis";
 import type { Sentiment } from "./news/types";
-import type { Candle, Direction, Side } from "./types";
+import type { Candle, Direction, Market, Side } from "./types";
 
 /** A trade the visitor wrote down, frozen at that moment. */
 export interface Trade {
   id: string;
   coinId: string;
+  /** Missing on trades from before this was stored; those are futures or found through the coin list. */
+  market?: Market;
   base: string;
   decimals: number;
   side: Side;
@@ -21,11 +23,57 @@ export interface Trade {
   filled?: number;
   closed?: number;
   exit?: number;
+  /** Kinds of other drawings on the CoinGlass chart when the trade was added. */
+  tools?: string[];
   /** Candles before this time have been checked. */
   checked: number;
 }
 
 export const isDone = (t: Trade) => t.status !== "waiting" && t.status !== "open";
+
+export const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/** The further version of the same trade; `a` when they are equal. */
+export function newer(a: Trade, b: Trade): Trade {
+  if (isDone(a) !== isDone(b)) return isDone(a) ? a : b;
+  if (isDone(a)) return (b.closed ?? Infinity) < (a.closed ?? Infinity) ? b : a;
+  return b.checked > a.checked ? b : a;
+}
+
+/** Checks a trade that came from outside and keeps only known fields; null when something is wrong. */
+export function parseTrade(raw: unknown): Trade | null {
+  if (!raw || typeof raw !== "object") return null;
+  const t = raw as Trade;
+  const number = (v: unknown) => typeof v === "number" && Number.isFinite(v);
+  const maybe = (v: unknown) => v === undefined || number(v);
+  const ok =
+    typeof t.id === "string" &&
+    UUID.test(t.id) &&
+    typeof t.coinId === "string" &&
+    /^[\p{L}\p{N}]{1,30}$/u.test(t.coinId) &&
+    typeof t.base === "string" &&
+    t.base.length <= 30 &&
+    (t.market === undefined || t.market === "futures" || t.market === "spot") &&
+    Number.isInteger(t.decimals) &&
+    t.decimals >= 0 &&
+    t.decimals <= 12 &&
+    (t.side === "long" || t.side === "short") &&
+    [t.entry, t.target, t.stop].every((v) => number(v) && v > 0) &&
+    [t.added, t.checked].every(number) &&
+    (t.score === null || number(t.score)) &&
+    [null, "long", "short", "neutral"].includes(t.direction) &&
+    [null, "up", "down", "neutral"].includes(t.news) &&
+    ["waiting", "open", "target", "stop", "manual"].includes(t.status) &&
+    [t.filled, t.closed, t.exit].every(maybe) &&
+    (t.tools === undefined || (Array.isArray(t.tools) && t.tools.length <= 20 && t.tools.every((x) => /^\w{1,40}$/.test(x))));
+  if (!ok) return null;
+  const { id, coinId, base, market, decimals, side, entry, target, stop, added, score, direction, news } = t;
+  const { status, filled, closed, exit, checked, tools } = t;
+  return {
+    ...{ id, coinId, base, market, decimals, side, entry, target, stop, added, score, direction, news },
+    ...{ status, filled, closed, exit, checked, tools },
+  };
+}
 
 /** Why a trade cannot be written down, in Turkish; null when it is fine. */
 export function problem(side: Side, entry: number, target: number, stop: number): string | null {
@@ -77,7 +125,21 @@ export interface Lessons {
 }
 
 /** Groups need this many results before anything is said about them. */
-export const ENOUGH = { total: 10, group: 5 };
+export const ENOUGH = { total: 10, group: 5, habit: 10 };
+
+/** Turkish names of common CoinGlass drawings; others are not reported. */
+const TOOLS: Record<string, string> = {
+  trendLine: "Trend çizgisi",
+  horizontalLine: "Yatay çizgi",
+  horizontalRay: "Yatay ışın",
+  parallelChannel: "Paralel kanal",
+  fibRetracement: "Fibonacci",
+  rectangle: "Dikdörtgen",
+};
+
+const HOURS = ["Gece (00-06)", "Sabah (06-12)", "Öğleden sonra (12-18)", "Akşam (18-24)"];
+/** Turkey is UTC+3 all year. */
+const partOfDay = (time: number) => Math.floor((((time / 3_600_000 + 3) % 24) + 24) % 24 / 6);
 
 /** What the finished trades have in common. */
 export function lessons(trades: Trade[]): Lessons {
@@ -96,6 +158,12 @@ export function lessons(trades: Trade[]): Lessons {
     };
   };
   const newsSide = (t: Trade) => (t.news === "up" ? "long" : t.news === "down" ? "short" : null);
+  // Many small groups always contain a lucky one, so habits need more results.
+  const habits = [
+    ...[...new Set(done.map((d) => d.t.base))].map((b) => group(`Coin: ${b}`, (t) => t.base === b)),
+    ...HOURS.map((label, i) => group(label, (t) => partOfDay(t.added) === i)),
+    ...Object.entries(TOOLS).map(([kind, label]) => group(`${label} çizdiğinde`, (t) => !!t.tools?.includes(kind))),
+  ].filter((g) => g && g.trades >= ENOUGH.habit);
   const groups = [
     group("Long işlemler", (t) => t.side === "long"),
     group("Short işlemler", (t) => t.side === "short"),
@@ -104,18 +172,20 @@ export function lessons(trades: Trade[]): Lessons {
     group("Yön puanı nötrken", (t) => t.direction === "neutral"),
     group("Haber havasıyla aynı yönde", (t) => newsSide(t) === t.side),
     group("Haber havasına ters", (t) => newsSide(t) !== null && newsSide(t) !== t.side),
+    ...habits,
   ].filter((g) => g !== null);
 
+  const lower = (label: string) => label[0].toLocaleLowerCase("tr") + label.slice(1);
   const notes: string[] = [];
   if (done.length >= ENOUGH.total) {
     const known = groups.filter((g) => g.trades >= ENOUGH.group).sort((a, b) => a.averageR - b.averageR);
     const [worst, best] = [known[0], known.at(-1)];
     if (worst && worst.averageR < 0)
       notes.push(
-        `En çok kaybettiren: ${worst.label.toLocaleLowerCase("tr")}, işlem başına ortalama ${worst.averageR.toFixed(2)}R.`,
+        `En çok kaybettiren: ${lower(worst.label)}, işlem başına ortalama ${worst.averageR.toFixed(2)}R.`,
       );
     if (best && best.averageR > 0)
-      notes.push(`En iyi giden: ${best.label.toLocaleLowerCase("tr")}, işlem başına ortalama +${best.averageR.toFixed(2)}R.`);
+      notes.push(`En iyi giden: ${lower(best.label)}, işlem başına ortalama +${best.averageR.toFixed(2)}R.`);
   }
   return { all: group("Toplam", () => true), groups, notes };
 }

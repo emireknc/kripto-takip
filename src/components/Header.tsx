@@ -26,10 +26,13 @@ function Connection() {
 const LINKS = [
   ["/", "Takip listesi"],
   ["/likidasyonlar", "Likidasyonlar"],
+  ["/eklenti", "CoinGlass eklentisi"],
 ] as const;
 
 export function Header() {
   const path = usePathname();
+  // Shown inside the browser extension, which has its own bar.
+  if (path === "/eklenti/panel") return null;
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-bg">
       <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2">

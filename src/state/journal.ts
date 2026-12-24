@@ -1,23 +1,100 @@
-import { loadKlines, serverNow } from "@/lib/binance/api";
+import { serverNow } from "@/lib/binance/api";
 import type { Drawing } from "@/lib/drawings";
+import { follow } from "@/lib/follow";
 import { price } from "@/lib/format";
-import { advance, isDone, problem, resultR, type Trade } from "@/lib/journal";
+import { isDone, newer, problem, resultR, UUID, type Trade } from "@/lib/journal";
 import { summarizeDay } from "@/lib/news/digest";
-import { createPersistentStore } from "@/lib/store";
-import { INTERVAL_MS, type Candle, type Coin, type Interval } from "@/lib/types";
+import { createPersistentStore, createStore } from "@/lib/store";
+import type { Coin, Side } from "@/lib/types";
 import { notify } from "./alerts";
 import { analyses, analysisKey } from "./analyses";
 import { coins, getTicker } from "./market";
 import { news } from "./news";
 
-/** Kept in this browser only. */
+/** Kept in this browser, and on the server too once a code is set. */
 export const journal = createPersistentStore<Trade[]>("journal.v1", [], (raw) => (Array.isArray(raw) ? raw : []));
+
+/** The random code this journal is stored under on the server; null keeps it in this browser. */
+export const journalCode = createPersistentStore<string | null>("journalCode.v1", null, (raw) =>
+  typeof raw === "string" && UUID.test(raw) ? raw : null,
+);
+/** Deleted here, not yet deleted on the server. */
+const removed = createPersistentStore<string[]>("journalRemoved.v1", [], (raw) => (Array.isArray(raw) ? raw : []));
+export const syncFailed = createStore(false);
+
+export function connectJournal(code: string | null) {
+  if (code === journalCode.get()) return;
+  removed.set([]);
+  journalCode.set(code);
+  syncFailed.set(false);
+  void sync();
+}
+
+let syncing = false;
+let again = false;
+
+/** Sends this browser's trades and takes over what changed elsewhere. */
+async function sync() {
+  const code = journalCode.get();
+  if (!code) return;
+  if (syncing) {
+    again = true;
+    return;
+  }
+  syncing = true;
+  try {
+    const sent = journal.get().slice(0, 500);
+    const gone = removed.get().slice(0, 500);
+    const res = await fetch("/api/journal", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code, trades: sent, removed: gone }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!res.ok) throw new Error(String(res.status));
+    const list = (await res.json()) as Trade[];
+    if (journalCode.get() !== code) return;
+    removed.set((p) => p.filter((id) => !gone.includes(id)));
+    const hidden = new Set(removed.get());
+    const known = new Set([...sent, ...list].map((t) => t.id));
+    journal.set((p) => {
+      const mine = new Map(p.map((t) => [t.id, t]));
+      const merged = list.map((t) => (mine.has(t.id) ? newer(t, mine.get(t.id)!) : t));
+      // Written down while this was on its way.
+      const extra = p.filter((t) => !known.has(t.id));
+      return [...extra, ...merged].filter((t) => !hidden.has(t.id)).sort((a, b) => b.added - a.added);
+    });
+    syncFailed.set(false);
+  } catch {
+    syncFailed.set(true);
+  } finally {
+    syncing = false;
+    if (again) {
+      again = false;
+      void sync();
+    }
+  }
+}
 
 /** Writes a long or short box down. Returns a message when it cannot. */
 export function addTrade(coin: Coin, d: Drawing): string | null {
   if (d.tool !== "long" && d.tool !== "short") return "Bu çizim bir pozisyon değil.";
   const [entry, target, stop] = d.points.map((p) => p.p);
-  const wrong = problem(d.tool, entry, target, stop);
+  return addPosition(coin, { side: d.tool, entry, target, stop });
+}
+
+export interface Position {
+  side: Side;
+  entry: number;
+  target: number;
+  stop: number;
+  /** Kinds of other drawings on the chart. */
+  tools?: string[];
+}
+
+/** Writes a position down. Returns a message when it cannot. */
+export function addPosition(coin: Coin, { side, entry, target, stop, tools }: Position): string | null {
+  const wrong = problem(side, entry, target, stop);
   if (wrong) return wrong;
   const now = serverNow();
   const score = analyses.get()[analysisKey(coin.id, "15m")]?.data?.score;
@@ -30,8 +107,9 @@ export function addTrade(coin: Coin, d: Drawing): string | null {
     id: crypto.randomUUID(),
     coinId: coin.id,
     base: coin.base,
+    market: coin.market,
     decimals: coin.decimals,
-    side: d.tool,
+    side,
     entry,
     target,
     stop,
@@ -42,12 +120,18 @@ export function addTrade(coin: Coin, d: Drawing): string | null {
     status: inNow ? "open" : "waiting",
     ...(inNow && { filled: now }),
     checked: now,
+    ...(tools?.length && { tools: tools.slice(0, 20) }),
   };
   journal.set((p) => [trade, ...p]);
+  void sync();
   return null;
 }
 
-export const removeTrade = (id: string) => journal.set((p) => p.filter((t) => t.id !== id));
+export function removeTrade(id: string) {
+  journal.set((p) => p.filter((t) => t.id !== id));
+  if (journalCode.get()) removed.set((p) => [...p, id]);
+  void sync();
+}
 
 export function closeTrade(id: string) {
   journal.set((p) =>
@@ -56,23 +140,7 @@ export function closeTrade(id: string) {
       return t.id === id && t.status === "open" && last ? { ...t, status: "manual", closed: serverNow(), exit: last } : t;
     }),
   );
-}
-
-/** Finest candles that cover the gap in one request, also after days away. */
-const intervalFor = (gap: number): Interval =>
-  (["1m", "5m", "15m", "1h", "4h"] as const).find((i) => gap / INTERVAL_MS[i] < 950) ?? "1d";
-
-/** Everything since `from`. The start of a long gap is filled with 1m candles, so no price is skipped. */
-async function candlesSince(coin: Coin, from: number): Promise<Candle[]> {
-  const gap = serverNow() - from;
-  const interval = intervalFor(gap);
-  const step = INTERVAL_MS[interval];
-  const rows = await loadKlines(coin, interval, Math.ceil(gap / step) + 1);
-  if (interval === "1m") return rows;
-  const boundary = Math.ceil(from / step) * step;
-  const minutes = Math.ceil((boundary - from) / INTERVAL_MS["1m"]);
-  const start = minutes ? await loadKlines(coin, "1m", minutes, boundary - 1) : [];
-  return [...start, ...rows.filter((c) => c.time >= boundary)];
+  void sync();
 }
 
 async function check() {
@@ -80,11 +148,7 @@ async function check() {
     const coin = coins.get().byId.get(t.coinId);
     if (!coin) continue;
     try {
-      const rows = await candlesSince(coin, t.checked);
-      const next = advance(
-        t,
-        rows.filter((c) => c.closeTime < serverNow()),
-      );
+      const next = await follow(coin, t);
       if (next === t) continue;
       let applied = false;
       journal.set((p) =>
@@ -96,6 +160,7 @@ async function check() {
         }),
       );
       if (applied && isDone(next)) {
+        void sync();
         const r = resultR(next) ?? 0;
         void notify(
           `${t.base} ${t.side} ${next.status === "target" ? "hedefe ulaştı" : "stop oldu"}`,
@@ -116,8 +181,11 @@ export function startJournal(): () => void {
     if (!stopped) timer = setTimeout(round, 20_000);
   };
   timer = setTimeout(round, 5_000);
+  void sync();
+  const syncTimer = setInterval(() => void sync(), 120_000);
   return () => {
     stopped = true;
     clearTimeout(timer);
+    clearInterval(syncTimer);
   };
 }

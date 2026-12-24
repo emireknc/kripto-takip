@@ -1,0 +1,54 @@
+import type { AnalysisTimeframe } from "./analysis";
+import { UUID } from "./journal";
+import type { Coin, Side } from "./types";
+
+/** The only page that may talk to the extension panel. */
+export const COINGLASS = "https://www.coinglass.com";
+
+export interface ChartState {
+  version: string;
+  code: string;
+  status: "ok" | "loading" | "unreadable" | "old";
+  exchange: string;
+  symbol: string;
+  base: string;
+  interval: string;
+  position: { side: Side; entry: number; target: number; stop: number } | null;
+  tools: string[];
+}
+
+/** Checks a message from the extension; null when it is something else. */
+export function parseState(raw: unknown): ChartState | null {
+  if (!raw || typeof raw !== "object" || (raw as { type?: unknown }).type !== "state") return null;
+  const s = raw as Record<string, unknown>;
+  const text = (v: unknown) => (typeof v === "string" ? v.slice(0, 40) : "");
+  const status = (["ok", "loading", "unreadable", "old"] as const).find((x) => x === s.status);
+  if (!status || typeof s.code !== "string" || !UUID.test(s.code)) return null;
+  const p = s.position as ChartState["position"];
+  const good =
+    p &&
+    (p.side === "long" || p.side === "short") &&
+    [p.entry, p.target, p.stop].every((v) => typeof v === "number" && Number.isFinite(v) && v > 0);
+  return {
+    version: text(s.version),
+    code: s.code,
+    status,
+    exchange: text(s.exchange),
+    symbol: text(s.symbol),
+    base: text(s.base),
+    interval: text(s.interval),
+    position: good ? { side: p.side, entry: p.entry, target: p.target, stop: p.stop } : null,
+    tools: Array.isArray(s.tools) ? s.tools.filter((t): t is string => typeof t === "string" && /^\w{1,40}$/.test(t)) : [],
+  };
+}
+
+/** The Binance pair for the chart: the same one, or that coin's USDT pair when the chart shows another exchange. */
+export const coinFor = (s: ChartState, byId: Map<string, Coin>): Coin | undefined =>
+  (s.exchange === "Binance" ? byId.get(s.symbol) : undefined) ?? byId.get(`${s.base}USDT`);
+
+/** The nearest timeframe the site has learned. */
+export function timeframeFor(interval: string): AnalysisTimeframe {
+  const [, unit, n] = /^([mhdw])(\d+)$/.exec(interval) ?? [];
+  const minutes = +(n ?? 15) * ({ m: 1, h: 60, d: 1440, w: 10080 }[unit ?? "m"] ?? 1);
+  return minutes <= 5 ? "5m" : minutes <= 30 ? "15m" : minutes <= 120 ? "1h" : minutes < 1440 ? "4h" : "1d";
+}

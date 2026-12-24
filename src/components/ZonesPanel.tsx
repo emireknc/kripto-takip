@@ -26,6 +26,9 @@ export function ZonesPanel({ coin, bins, current }: { coin: Coin; bins: LiqBin[]
       {!top(side).length && <p className="text-sm text-muted">Yakında bölge yok.</p>}
     </div>
   );
+  const [above, below] = (["short", "long"] as const).map((side) => Math.max(0, ...(bins ?? []).map((b) => b[side])));
+  // Price is said to be drawn to the densest zone: above means up.
+  const pull = above === below ? null : above > below ? "long" : "short";
   return (
     <Panel
       title="Likidasyon bölgeleri"
@@ -54,8 +57,18 @@ export function ZonesPanel({ coin, bins, current }: { coin: Coin; bins: LiqBin[]
         <div className="space-y-3 p-3">
           {list("short", "Short likidasyonları (fiyatın üstünde)", "text-accent")}
           {list("long", "Long likidasyonları (fiyatın altında)", "text-warn")}
+          {pull && (
+            <p className="text-sm">
+              En yoğun bölge fiyatın {pull === "long" ? "üstünde" : "altında"}, bu{" "}
+              <strong className={pull === "long" ? "text-up" : "text-down"}>{pull}</strong> yönüne hafif bir işaret (tahmini).{" "}
+              <span className="text-muted">
+                Kanıtlanmadı: 24 coinin 23 gününde fiyat önce bu bölgeye 100 denemede 53 kez gitti, hata payı 50 ile 56 arası. Tek
+                başına işlem sebebi olmasın.
+              </span>
+            </p>
+          )}
           <p className="text-xs text-muted">
-            En yoğun üç bölge, tahmini dolar büyüklüğü. Grafiğin sağındaki çubuklar tüm dağılımı gösterir.
+            En yoğun üç bölge, tahmini dolar büyüklüğü. Coin sayfasında grafiğin sağındaki çubuklar tüm dağılımı gösterir.
           </p>
         </div>
       )}
