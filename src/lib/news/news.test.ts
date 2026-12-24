@@ -39,6 +39,9 @@ it("labels by keyword, title first", async () => {
   expect(await label("Weekly newsletter")).toBe("neutral");
   expect(await label("Weekly newsletter", "Prices tumbled")).toBe("down");
   expect(await label("Bank opens new banking desk")).toBe("neutral");
+  expect(await label("Bitcoin fails to rally")).toBe("down");
+  expect(await label("Bitcoin gives back some of its gains")).toBe("down");
+  expect(await label("Developers test a network upgrade")).toBe("neutral");
 });
 
 it("parses RSS, strips markup and shortens", () => {
