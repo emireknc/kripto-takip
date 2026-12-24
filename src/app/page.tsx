@@ -2,6 +2,7 @@ import { AlertsPanel } from "@/components/Alerts";
 import { Calendar } from "@/components/Calendar";
 import { JournalPanel } from "@/components/Journal";
 import { LearnedWatchlist } from "@/components/Learn";
+import { ScorecardPanel } from "@/components/Scorecard";
 import { DailyDigest, NewsPanel } from "@/components/News";
 import { Suggestions } from "@/components/Suggestions";
 import { Watchlist } from "@/components/Watchlist";
@@ -20,6 +21,7 @@ export default function Home() {
       <div className="space-y-3">
         <Calendar />
         <JournalPanel />
+        <ScorecardPanel />
         <AlertsPanel />
       </div>
     </div>

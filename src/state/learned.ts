@@ -5,6 +5,7 @@ import { loadClosedKlines, serverNow } from "@/lib/binance/api";
 import type { Learned } from "@/lib/learn";
 import { createStore, useStore } from "@/lib/store";
 import { INTERVAL_MS, type Candle, type Coin } from "@/lib/types";
+import { writeDown } from "./scorecard";
 
 export interface LearnedEntry {
   /** null: too little history. */
@@ -54,6 +55,7 @@ function refresh(coin: Coin, tf: AnalysisTimeframe): Promise<void> {
       history.set(key, candles);
       const data = await runLearning(key, candles);
       learned.set((p) => ({ ...p, [key]: { data } }));
+      if (data) writeDown(coin, tf, data);
     } catch (e) {
       const error = e instanceof Error ? e.message : "Bilinmeyen hata";
       learned.set((p) => ({ ...p, [key]: { ...p[key], error } }));

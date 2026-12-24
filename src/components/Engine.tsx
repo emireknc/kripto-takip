@@ -10,6 +10,7 @@ import type { Direction } from "@/lib/types";
 import { alerts, directionChanges, dismissToast, isHit, notify, removeAlert, toasts } from "@/state/alerts";
 import { analyses, analysisKey, startAnalyses, track } from "@/state/analyses";
 import { startJournal } from "@/state/journal";
+import { startScorecard } from "@/state/scorecard";
 import { addLiquidation, liquidations, toLiquidation, type ForceOrder } from "@/state/liquidations";
 import { coins, getTicker, putTickers, startMarket, tickerVersion } from "@/state/market";
 import { settings, watchlist } from "@/state/settings";
@@ -44,7 +45,7 @@ export function Engine() {
   useEffect(() => {
     void syncClock();
     navigator.serviceWorker?.register("/sw.js").catch(() => {});
-    const stops = [startMarket(), startAnalyses(), startJournal(), tickerVersion.subscribe(checkAlerts)];
+    const stops = [startMarket(), startAnalyses(), startJournal(), startScorecard(), tickerVersion.subscribe(checkAlerts)];
     if (liquidations.get().since === null) liquidations.set((s) => ({ ...s, since: Date.now() }));
     stops.push(
       openStream({

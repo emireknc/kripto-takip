@@ -14,6 +14,7 @@ import { recordVisit, setSetting, settings, type Settings } from "@/state/settin
 import { BAND_COLOR, Chart, EMA_COLORS, VWAP_COLOR } from "./Chart";
 import { JournalPanel } from "./Journal";
 import { LearnPanel } from "./Learn";
+import { ScorecardPanel } from "./Scorecard";
 import { DrawingBar, DrawingOptions, DrawingRail } from "./DrawingToolbar";
 import type { Overlay } from "./chartPrimitives";
 import { liquidationZones } from "@/lib/liquidation";
@@ -264,6 +265,7 @@ function CoinView({ coin }: { coin: Coin }) {
         <div className="space-y-3">
           <ScorePanel coin={coin} tf={tf} entry={entry} />
           <LearnPanel key={`learn-${analysisTf}`} coin={coin} tf={analysisTf} />
+          <ScorecardPanel coin={coin} />
           <JournalPanel coin={coin} />
           <LevelsPanel coin={coin} data={data} />
           <ZonesPanel coin={coin} bins={bins} current={t?.price ?? data?.price ?? 0} />

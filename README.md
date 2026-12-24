@@ -38,6 +38,7 @@ npx vercel --prod
 | `src/lib/volatility.ts` | Learns how large the next moves are likely to be, for the ranges |
 | `src/lib/forecast.ts` | Paths drawn on the chart, taken from similar moments in the past, with their track record |
 | `src/lib/journal.ts` | Trade journal: follows trades and finds patterns in the results |
+| `src/lib/scorecard.ts` | Live record: estimates written down before their outcome, checked afterwards |
 | `src/lib/drawings.ts` | Geometry of every drawing tool, shared by painting and clicking |
 | `src/components/drawingLayer.ts` | Paints drawings on the chart and handles mouse, touch and keyboard |
 | `src/state/` | Live prices, watchlist, analyses, liquidations, alerts |
@@ -82,12 +83,14 @@ Each entry in `events.json` has a local `date` and `time` with its `timeZone`; t
 - Release dates: Fed dates and most 2025-2026 CPI and jobs dates come from official schedules. Part of the 2022-2024 CPI and jobs dates, and the jobs dates 2025-12-16 and 2026-01-09, were entered from memory and checked only against price jumps at that hour. Releases in `events.json` are recognised by name, so keep the wording when editing.
 - Tried for the direction on 2026-12-24 and left out, because none beat chance on 360 older days: learning from six coins together, three years of history, fewer overlapping samples, combined features and five other target/stop pairs. The best of them lost 0.33R per trade on the last 90 days.
 - It learns again at every candle close while the page is open. Nothing runs on a server: after days away, the missing candles are loaded from Binance.
+- The live record ("Canlı karne") saves the ranges, the direction of the drawn forecast and the touch chances of a stop on each side as soon as they are calculated, and checks them against Binance candles when their time is up. Estimates of the same coin, timeframe and length never overlap. It gives a verdict only after 100 results from 14 different days, because coins move together.
 - The journal follows trades added from a long or short box and stores the direction score and news mood of that moment. Patterns are described after 10 finished trades.
 
 ## Known gaps
 
 - Learned suggestions do not use news, because adding a year of daily news tone (GDELT) to a BTC test did not clearly help: the average error fell from 2.80% to 2.72% and direction hits from 56% to 51% over 57 days. News mood and the visitor's own trades appear only in the journal statistics; they do not change the model.
 - With many coins and timeframes, one can pass the exam by luck. "Kanıtlandı" is evidence, not a promise.
+- The live record is written only while the site is open and learning that coin and timeframe: up to 8 watched coins on 1h on the home page, and the open chart on a coin page. It stays in one browser, keeps the last 2,000 estimates, and does not separate results from before and after a change to the model.
 - The journal assumes fills exactly at the entry, target and stop. When a candle touches both target and stop, it counts as a stop. Price moves in the minute a trade is added are not checked.
 - Anyone whose network blocks Binance will see errors instead of data; the site does not route around that.
 - Binance publishes at most one liquidation per coin per second, so totals are lower than reality. They reset when the page reloads.
