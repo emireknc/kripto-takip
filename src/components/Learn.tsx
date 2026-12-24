@@ -4,10 +4,11 @@ import Link from "next/link";
 import { FORECAST, LEARN } from "@/config/analysis";
 import type { AnalysisTimeframe } from "@/lib/analysis";
 import { duration } from "@/lib/drawings";
-import { day, price } from "@/lib/format";
+import { day, eventTime, price } from "@/lib/format";
 import type { Forecast } from "@/lib/forecast";
 import { lessons } from "@/lib/journal";
 import type { Learned, Plan } from "@/lib/learn";
+import { RELEASE_INFO, RELEASES } from "@/lib/releases";
 import { useStore } from "@/lib/store";
 import { INTERVAL_MS, type Coin } from "@/lib/types";
 import { addDrawing, drawings, setUi } from "@/state/drawings";
@@ -15,7 +16,7 @@ import { journal } from "@/state/journal";
 import { useLearned } from "@/state/learned";
 import { coins } from "@/state/market";
 import { watchlist } from "@/state/settings";
-import { Info, Message, Panel } from "./ui";
+import { Info, Message, Panel, useNow } from "./ui";
 
 const share = (v: number) => `%${Math.round(v * 100)}`;
 const signedR = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(2)}R`;
@@ -44,6 +45,10 @@ const HowItLearns = () => (
     <p>
       Aralık, coinin son günlerde ne kadar oynadığına göre daralır veya genişler. 1h ve üstünde günün saatini ve hafta sonunu da
       öğrenir.
+    </p>
+    <p>
+      ABD enflasyonu, istihdamı ve Fed faiz kararı aralığın içine düşüyorsa aralık buna göre genişler (1d hariç). 5m grafikte bu
+      saatlerde aralık yine de sık aşılır.
     </p>
     <p>
       Grafikteki kesikli çizgiler, geçmişte şu ana en çok benzeyen anlardan sonra yükselenlerin ve düşenlerin orta değeridir.
@@ -160,12 +165,31 @@ function ForecastSection({ forecast: f, coin, tf }: { forecast: Forecast; coin: 
   );
 }
 
+/** Two days: far enough to plan for, near enough not to become background noise. */
+const WARN_MS = 2 * 86_400_000;
+
+function ReleaseWarning() {
+  const now = useNow();
+  // Stays for an hour after the release, while the price is still jumpy.
+  const soon = now ? RELEASES.filter((r) => r.time > now - 3_600_000 && r.time < now + WARN_MS) : [];
+  return soon.map(({ kind, time }) => (
+    <p key={time} role="status" className="border-b border-line bg-warn/10 px-3 py-2 text-sm">
+      <strong className="text-warn">
+        {eventTime(time)}: {RELEASE_INFO[kind].name}.
+      </strong>{" "}
+      Geçmişte bu saatte fiyat normalin yaklaşık {RELEASE_INFO[kind].typical.toLocaleString("tr")} katı oynadı. Yakın stoplar
+      kolayca çalışabilir.
+    </p>
+  ));
+}
+
 /** Remount with a key when the timeframe changes. */
 export function LearnPanel({ coin, tf }: { coin: Coin; tf: AnalysisTimeframe }) {
   const { data, error } = useLearned([coin], tf)[coin.id];
   const best = data && lean(data);
   return (
     <Panel title="Öğrenen öneri" note={`${tf}, tahmini`} action={<HowItLearns />}>
+      <ReleaseWarning />
       {error && (
         <Message error>
           Geçmiş veri {data ? "güncellenemedi" : "yüklenemedi"}: {error} Yeniden deneniyor.

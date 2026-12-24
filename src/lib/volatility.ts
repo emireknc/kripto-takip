@@ -1,5 +1,6 @@
 import { LEARN } from "@/config/analysis";
 import { atr } from "./indicators";
+import { RELEASE_KINDS, RELEASES, type Release } from "./releases";
 import type { Candle } from "./types";
 
 /** Candles needed before the first estimate. */
@@ -26,45 +27,68 @@ function solve(A: number[][], b: number[]): number[] {
 
 /**
  * Learns how strongly a coin is about to move, not where to. Calm and wild
- * periods last, and some hours are livelier than others, so unlike the
- * direction this can be learned.
+ * periods last, some hours are livelier than others, and US figures shake the
+ * market at times known in advance. So unlike the direction this can be learned.
  *
  * The returned function learns from moves over `h` candles that ended by candle
  * `until`, and gives the expected size of a move at candle i as a share of price.
- * On short timeframes it is simply the ATR.
+ * On short timeframes it is the ATR, adjusted only for the releases.
  */
-export function volatility(candles: Candle[]): (h: number, until: number) => (i: number) => number {
+export function volatility(
+  candles: Candle[],
+  releases: Release[] = RELEASES,
+): (h: number, until: number) => (i: number) => number {
   const a = atr(candles);
   const step = candles[0].closeTime + 1 - candles[0].time;
-  if (step < LEARN.volatilityFrom) return () => (i) => a[i] / candles[i].close;
+  const short = step < LEARN.volatilityFrom;
+  // Releases before the first known one would look like ordinary hours.
+  const known = releases.length > 0 && candles[0].time >= releases[0].time && step < DAY;
+  const times = known ? RELEASE_KINDS.map((kind) => releases.filter((r) => r.kind === kind).map((r) => r.time)) : [];
+  if (short && !known) return () => (i) => a[i] / candles[i].close;
+
   const sums = [0];
   candles.forEach((c, i) => sums.push(sums[i] + (i ? Math.log(c.close / candles[i - 1].close) ** 2 : 0)));
   /** Log of the typical move per candle between two candles. */
   const size = (after: number, to: number) => 0.5 * Math.log(Math.max(0, sums[to + 1] - sums[after + 1]) / (to - after) + 1e-12);
-  const recent = candles.map((c, i) =>
-    i < VOLATILITY_WARMUP ? [] : [1, Math.log(a[i] / c.close + 1e-9), ...[6, 24, 96, 480].map((n) => size(i - n, i))],
-  );
+  const logAtr = candles.map((c, i) => Math.log(a[i] / c.close + 1e-9));
+  const recent = candles.map((_, i) => {
+    if (i < VOLATILITY_WARMUP) return [];
+    return short ? [1] : [1, logAtr[i], ...[6, 24, 96, 480].map((n) => size(i - n, i))];
+  });
+  /** First release of each kind at or after the close of candle i. */
+  const next = times.map((list) => {
+    let j = 0;
+    return candles.map((c) => {
+      while (j < list.length && list[j] <= c.closeTime) j++;
+      return list[j] ?? Infinity;
+    });
+  });
 
   return (h, until) => {
     const row = (i: number) => {
-      const middle = candles[i].closeTime + 1 + (h * (candles[i].closeTime + 1 - candles[i].time)) / 2;
+      const close = candles[i].closeTime + 1;
+      const x = [...recent[i], ...next.map((list) => (list[i] < close + h * step ? 1 : 0))];
+      if (short) return x;
+      const middle = close + (h * step) / 2;
       const hour = ((middle % DAY) / DAY) * 2 * Math.PI;
       const weekday = new Date(middle).getUTCDay();
       const weekend = weekday === 0 || weekday === 6 ? 1 : 0;
-      return [...recent[i], Math.sin(hour), Math.cos(hour), Math.sin(2 * hour), Math.cos(2 * hour), weekend];
+      x.push(Math.sin(hour), Math.cos(hour), Math.sin(2 * hour), Math.cos(2 * hour), weekend);
+      return x;
     };
-    const k = 11;
+    const base = (i: number) => (short ? logAtr[i] : 0);
+    const k = row(VOLATILITY_WARMUP).length;
     const A = Array.from({ length: k }, (_, i) => Array.from({ length: k }, (_, j) => (i === j ? 1 : 0)));
     const b = new Array<number>(k).fill(0);
     for (let i = VOLATILITY_WARMUP; i + h <= until; i++) {
       const x = row(i);
-      const y = size(i, i + h);
+      const y = size(i, i + h) - base(i);
       for (let u = 0; u < k; u++) {
         b[u] += x[u] * y;
         for (let v = 0; v < k; v++) A[u][v] += x[u] * x[v];
       }
     }
     const w = solve(A, b);
-    return (i) => Math.exp(row(i).reduce((s, v, j) => s + v * w[j], 0));
+    return (i) => Math.exp(base(i) + row(i).reduce((s, v, j) => s + v * w[j], 0));
   };
 }
