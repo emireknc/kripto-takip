@@ -1,4 +1,5 @@
 import { LEARN, TAKER_FEE } from "@/config/analysis";
+import { forecast, type Forecast } from "./forecast";
 import { atr, ema, macd, rsi, sma } from "./indicators";
 import type { Candle, Side } from "./types";
 
@@ -44,6 +45,7 @@ export interface Learned {
   samples: number;
   plans: Record<Side, Plan>;
   ranges: Range[];
+  forecast: Forecast | null;
 }
 
 const clip = (v: number, m = 5) => Math.max(-m, Math.min(m, v));
@@ -233,5 +235,6 @@ export function learn(candles: Candle[]): Learned | null {
     samples: usable.length,
     plans: { long: plan("long"), short: plan("short") },
     ranges,
+    forecast: forecast(candles),
   };
 }

@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { LEARN } from "@/config/analysis";
+import { FORECAST, LEARN } from "@/config/analysis";
 import type { AnalysisTimeframe } from "@/lib/analysis";
 import { duration } from "@/lib/drawings";
 import { day, price } from "@/lib/format";
+import type { Forecast } from "@/lib/forecast";
 import { lessons } from "@/lib/journal";
 import type { Learned, Plan } from "@/lib/learn";
 import { useStore } from "@/lib/store";
@@ -40,7 +41,11 @@ const HowItLearns = () => (
       Hedef {LEARN.targetAtr}, stop {LEARN.stopAtr} ortalama mum boyu (ATR) uzaklıktadır. Komisyon dahildir; funding ve fiyat
       kayması dahil değildir. R, riske attığın tutardır.
     </p>
-    <p>Haberler modele girmez, geçmiş haber arşivi yok. Haberlerin etkisi işlem günlüğünde izlenir.</p>
+    <p>
+      Grafikteki kesikli çizgiler, geçmişte şu ana en çok benzeyen anlardan sonra yükselenlerin ve düşenlerin orta değeridir.
+      Fiyat bu çizgiyi adım adım izlemez.
+    </p>
+    <p>Haberler modele girmez: denemede tahmini belirgin iyileştirmedi. Haberlerin etkisi işlem günlüğünde izlenir.</p>
   </Info>
 );
 
@@ -115,6 +120,42 @@ function PlanCard({ plan, coin, tf, asOf }: { plan: Plan; coin: Coin; tf: Analys
   );
 }
 
+/** Both ways the price could go, and how earlier forecasts of this kind turned out. */
+function ForecastSection({ forecast: f, coin, tf }: { forecast: Forecast; coin: Coin; tf: AnalysisTimeframe }) {
+  const { exam } = f;
+  const span = duration(FORECAST.horizon * INTERVAL_MS[tf]);
+  return (
+    <div className="border-t border-line p-3 text-sm">
+      <h3 className="font-semibold">Buradan nereye gidebilir?</h3>
+      <p className="mt-1 text-muted">
+        Geçmişte şu ana en çok benzeyen {f.matches} an bulundu. {span} sonra {f.rose} tanesinde fiyat yükselmiş,{" "}
+        {f.matches - f.rose} tanesinde düşmüş.
+      </p>
+      <dl className="mt-2 grid grid-cols-2 gap-2">
+        {f.up && (
+          <div>
+            <dt className="text-xs text-muted">Yükselirse, yaklaşık</dt>
+            <dd className="num font-semibold text-up">{price(f.up.at(-1)!, coin.decimals)}</dd>
+          </div>
+        )}
+        {f.down && (
+          <div>
+            <dt className="text-xs text-muted">Düşerse, yaklaşık</dt>
+            <dd className="num font-semibold text-down">{price(f.down.at(-1)!, coin.decimals)}</dd>
+          </div>
+        )}
+      </dl>
+      <p className="mt-2">
+        Karne, son {exam.days} deneme: fiyat gri aralıkta {exam.inside} kez kaldı ({share(exam.inside / exam.days)}). Yönü{" "}
+        {exam.direction} kez bildi ({share(exam.direction / exam.days)}).{" "}
+        <span className={exam.proven ? "text-up" : "text-warn"}>
+          {exam.proven ? "Yön sonucu şans payını aşıyor." : "Yön için yazı turadan iyi olduğu kanıtlanmadı."}
+        </span>
+      </p>
+    </div>
+  );
+}
+
 /** Remount with a key when the timeframe changes. */
 export function LearnPanel({ coin, tf }: { coin: Coin; tf: AnalysisTimeframe }) {
   const { data, error } = useLearned([coin], tf)[coin.id];
@@ -155,6 +196,7 @@ export function LearnPanel({ coin, tf }: { coin: Coin; tf: AnalysisTimeframe }) 
               </tbody>
             </table>
           </div>
+          {data.forecast && <ForecastSection forecast={data.forecast} coin={coin} tf={tf} />}
           <p className="border-t border-line p-3 text-sm">
             {!best
               ? "Model şu an iki yönde de girişe değer bir durum görmüyor."

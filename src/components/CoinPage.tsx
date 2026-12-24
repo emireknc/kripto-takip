@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { fundingHours, loadFunding, multipliedContract, type Funding } from "@/lib/binance/api";
 import { FUTURES_MARKET, openStream } from "@/lib/binance/ws";
 import { countdown, percent, price } from "@/lib/format";
+import { useLearned } from "@/state/learned";
 import { useStore } from "@/lib/store";
 import { TIMEFRAMES, type Coin, type Timeframe } from "@/lib/types";
 import { useAnalysis } from "@/state/analyses";
@@ -116,6 +117,7 @@ const TOGGLES: {
   { key: "macd", label: "MACD" },
   { key: "logScale", label: "Log ölçek" },
   { key: "levels", label: "Destek/direnç" },
+  { key: "forecast", label: "Tahmin çizimi" },
   { key: "zones", label: "Likidasyon (tahmini)", futuresOnly: true },
 ];
 
@@ -157,9 +159,13 @@ function CoinView({ coin }: { coin: Coin }) {
     return liquidationZones(data.candles, data.oi, data.price, [low, high]);
   }, [data, low, high]);
 
+  // 1m candles are too short to learn from, so that chart has no forecast.
+  const ahead = useLearned([coin], analysisTf)[coin.id].data?.forecast;
+  const forecast = (prefs.forecast && tf !== "1m" && ahead) || null;
+
   const overlay = useMemo<Overlay>(
-    () => ({ levels: (prefs.levels && data?.levels) || null, bins: (prefs.zones && bins) || null }),
-    [data, bins, prefs.levels, prefs.zones],
+    () => ({ levels: (prefs.levels && data?.levels) || null, bins: (prefs.zones && bins) || null, forecast }),
+    [data, bins, forecast, prefs.levels, prefs.zones],
   );
 
   return (

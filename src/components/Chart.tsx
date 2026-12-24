@@ -14,6 +14,7 @@ import {
   type UTCTimestamp,
 } from "lightweight-charts";
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { FORECAST } from "@/config/analysis";
 import { loadKlines } from "@/lib/binance/api";
 import { FUTURES_MARKET, openStream, SPOT } from "@/lib/binance/ws";
 import { bollinger, ema, macd, rsi, vwap } from "@/lib/indicators";
@@ -169,7 +170,7 @@ export function Chart({
       priceLineVisible: false,
     });
     chart.priceScale("volume").applyOptions({ scaleMargins: { top: 0.85, bottom: 0 } });
-    const primitive = new OverlayPrimitive();
+    const primitive = new OverlayPrimitive(() => data.current, INTERVAL_MS[tf]);
     candles.attachPrimitive(primitive);
     const layer = new DrawingLayer({
       chart,
@@ -334,7 +335,19 @@ export function Chart({
     };
   }, [coin, tf]);
 
-  // Support/resistance and liquidation density.
+  // Room on the right for the forecast, unless the visitor is looking at the past.
+  const showForecast = !!overlay.forecast;
+  useEffect(() => {
+    const time = parts.current?.chart.timeScale();
+    const range = time?.getVisibleLogicalRange();
+    if (!time || state !== "ready") return;
+    const room = showForecast ? FORECAST.horizon + 3 : 8;
+    const atEnd = time.scrollPosition() >= 0;
+    if (atEnd && range) time.setVisibleLogicalRange({ from: range.from, to: data.current.length + room });
+    else time.applyOptions({ rightOffset: room });
+  }, [showForecast, state]);
+
+  // Support/resistance, liquidation density and forecast.
   useEffect(() => {
     const p = parts.current;
     if (!p) return;

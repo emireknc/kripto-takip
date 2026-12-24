@@ -35,6 +35,7 @@ npx vercel --prod
 | `src/lib/news/sentiment.ts` | `analyzeSentiment()`: replace its body to connect an AI model |
 | `src/lib/news/digest.ts` | `summarizeDay()`: the daily summary; replace its body to connect an AI model |
 | `src/lib/learn.ts` | Learned suggestions and price ranges, run in `learn.worker.ts` |
+| `src/lib/forecast.ts` | Paths drawn on the chart, taken from similar moments in the past, with their track record |
 | `src/lib/journal.ts` | Trade journal: follows trades and finds patterns in the results |
 | `src/lib/drawings.ts` | Geometry of every drawing tool, shared by painting and clicking |
 | `src/components/drawingLayer.ts` | Paints drawings on the chart and handles mouse, touch and keyboard |
@@ -70,12 +71,14 @@ Each entry in `events.json` has a local `date` and `time` with its `timeZone`; t
 - For each past candle (up to 9,000) the site asks whether a trade with a target 3 ATR and a stop 2 ATR away would have reached the target first within 48 candles. A small logistic regression learns this from price and volume features.
 - It learns from the oldest 70% and is examined on the rest, which it has not seen. Fees are included; funding and slippage are not. A side is called "kanıtlandı" only with at least 20 exam trades and an average clearly above zero.
 - On 2026-12-24, none of BTC, ETH, SOL, BNB, XRP and DOGE on 15m, 1h and 4h passed that exam. The 80% price ranges held 76-83% of the time.
+- The dashed paths on the chart are the median of what followed the 25 past moments most like now, separately for those that rose and fell. The panel shows how the last 90 such forecasts turned out.
+- Direction could not be predicted: on 2026-12-24, ten settings scored 47-51% on 180 older days of six coins, and the best one 53% on the last 90 days. The range did hold about 80% of the time for BTC.
 - It learns again at every candle close while the page is open. Nothing runs on a server: after days away, the missing candles are loaded from Binance.
 - The journal follows trades added from a long or short box and stores the direction score and news mood of that moment. Patterns are described after 10 finished trades.
 
 ## Known gaps
 
-- Learned suggestions do not use news, because there is no archive of old news to learn from. News mood and the visitor's own trades appear only in the journal statistics; they do not change the model.
+- Learned suggestions do not use news, because adding a year of daily news tone (GDELT) to a BTC test did not clearly help: the average error fell from 2.80% to 2.72% and direction hits from 56% to 51% over 57 days. News mood and the visitor's own trades appear only in the journal statistics; they do not change the model.
 - With many coins and timeframes, one can pass the exam by luck. "Kanıtlandı" is evidence, not a promise.
 - The journal assumes fills exactly at the entry, target and stop. When a candle touches both target and stop, it counts as a stop. Price moves in the minute a trade is added are not checked.
 - Anyone whose network blocks Binance will see errors instead of data; the site does not route around that.

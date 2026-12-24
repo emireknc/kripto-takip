@@ -21,6 +21,7 @@ export interface Settings {
   logScale: boolean;
   levels: boolean;
   zones: boolean;
+  forecast: boolean;
   /** Smallest liquidation shown in the feed, USDT. */
   minLiquidation: number;
   /** Notify when a watchlist coin's 15m label changes. */
@@ -38,6 +39,7 @@ const DEFAULTS: Settings = {
   logScale: false,
   levels: true,
   zones: true,
+  forecast: true,
   minLiquidation: 0,
   directionAlerts: false,
 };

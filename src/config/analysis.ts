@@ -75,3 +75,18 @@ export const LEARN = {
   horizons: [4, 16, 48],
   coverage: 0.8,
 } as const;
+
+/**
+ * Forecast paths from similar moments in the coin's past. Settings were chosen on
+ * 2026-12-24 on an older period; none of them could tell the direction.
+ */
+export const FORECAST = {
+  /** Candles compared for similarity, and how many similar moments are used. */
+  look: 96,
+  matches: 25,
+  /** Candles drawn ahead. */
+  horizon: 24,
+  /** Past forecasts checked against what really happened. */
+  exams: 90,
+  coverage: 0.8,
+} as const;
