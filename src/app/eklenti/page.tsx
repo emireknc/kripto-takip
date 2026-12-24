@@ -45,8 +45,8 @@ export default function Page() {
         <ul className="list-disc space-y-2 p-3 pl-8">
           <li>Yalnızca CoinGlass’ta çalışır. Grafikteki coini, zaman dilimini ve kendi çizimlerini okur.</li>
           <li>
-            “Günlüğe ekle”ye basmadan işlem kaydedilmez. Bastığında coin, giriş, hedef, stop, saat, sitenin o anki yön puanı ve
-            haber havası ile grafikteki diğer çizimlerin türleri rastgele bir kodla sunucumuza yazılır. Aynı günlüğe elle eklediğin
+            “Günlüğe ekle”ye basmadan işlem kaydedilmez. Bastığında coin, zaman dilimi, giriş, hedef, stop, kaldıraç, saat,
+            grafikteki diğer çizimlerin türü ve yeri, sitenin o anki yön puanı, haber havası ve likidasyon bölgeleri rastgele bir kodla sunucumuza yazılır. Aynı günlüğe elle eklediğin
             işlemler de oraya gider.
           </li>
           <li>Şifreni, bakiyeni, CoinGlass veya Binance hesabını ve başka siteleri okumaz. İşlem açmaz.</li>

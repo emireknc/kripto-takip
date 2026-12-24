@@ -47,6 +47,13 @@
         ? { id: String(box.id), side: SIDES[box.type], entry: prices[0], target: prices[1], stop: prices[2] }
         : null,
       tools: [...new Set(layer.drawings.map((d) => String(d.type)).filter((t) => !SIDES[t]))].slice(0, 20),
+      lines: layer.drawings
+        .filter((d) => !SIDES[d.type] && Array.isArray(d.points))
+        .slice(0, 20)
+        .map((d) => ({
+          type: String(d.type),
+          points: d.points.slice(0, 10).map((p) => ({ time: p.time, price: p.price })),
+        })),
     };
   }
 

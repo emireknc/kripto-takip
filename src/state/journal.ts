@@ -1,8 +1,10 @@
+import type { AnalysisTimeframe } from "@/lib/analysis";
 import { serverNow } from "@/lib/binance/api";
 import type { Drawing } from "@/lib/drawings";
 import { follow } from "@/lib/follow";
 import { price } from "@/lib/format";
-import { isDone, newer, problem, resultR, UUID, type Trade } from "@/lib/journal";
+import { isDone, newer, problem, resultR, UUID, type Context, type Line, type Trade } from "@/lib/journal";
+import { liquidationZones } from "@/lib/liquidation";
 import { summarizeDay } from "@/lib/news/digest";
 import { createPersistentStore, createStore } from "@/lib/store";
 import type { Coin, Side } from "@/lib/types";
@@ -90,10 +92,27 @@ export interface Position {
   stop: number;
   /** Kinds of other drawings on the chart. */
   tools?: string[];
+  lines?: Line[];
+  leverage?: number;
+  tf?: AnalysisTimeframe;
+}
+
+/** The densest estimated liquidation zones on each side at this moment. */
+function densestZones(coin: Coin, tf: AnalysisTimeframe): Context["zones"] {
+  const data = analyses.get()[analysisKey(coin.id, tf)]?.data;
+  if (!data?.oi) return [];
+  const bins = liquidationZones(data.candles, data.oi, getTicker(coin.id)?.price ?? data.price);
+  const top = (side: Side) => bins.filter((b) => b[side] > 0).sort((a, b) => b[side] - a[side]).slice(0, 5);
+  return [...new Set([...top("long"), ...top("short")])].map((b) => ({
+    price: +((b.low + b.high) / 2).toFixed(coin.decimals),
+    long: Math.round(b.long),
+    short: Math.round(b.short),
+  }));
 }
 
 /** Writes a position down. Returns a message when it cannot. */
-export function addPosition(coin: Coin, { side, entry, target, stop, tools }: Position): string | null {
+export function addPosition(coin: Coin, position: Position): string | null {
+  const { side, entry, target, stop, tools, lines, leverage, tf = "15m" } = position;
   const wrong = problem(side, entry, target, stop);
   if (wrong) return wrong;
   const now = serverNow();
@@ -121,6 +140,7 @@ export function addPosition(coin: Coin, { side, entry, target, stop, tools }: Po
     ...(inNow && { filled: now }),
     checked: now,
     ...(tools?.length && { tools: tools.slice(0, 20) }),
+    context: { tf, ...(leverage && { leverage }), lines, zones: densestZones(coin, tf) },
   };
   journal.set((p) => [trade, ...p]);
   void sync();

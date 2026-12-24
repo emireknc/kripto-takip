@@ -58,6 +58,7 @@ npx vercel --prod
 
 - `reader.js` reads the coin, the interval and the visitor's own drawings from CoinGlass Legend's React state. That is not a public interface: a change on their side breaks it, and the panel then says so. It does not read CoinGlass market data; their terms forbid bulk extraction.
 - `panel.js` shows `/eklenti/panel` in a frame. Almost everything lives on the site, so most changes need no reinstall.
+- Each saved trade also stores what cannot be found later: the other drawings with their positions, the leverage, the timeframe and the densest liquidation zones. Nothing learns from these yet; that needs a few hundred finished trades.
 - Nothing is saved until the visitor presses the save button. Journals are stored in the `trades` table under a random code that acts as the key: whoever has the code can read and change that journal.
 - After changing the extension, raise the version in the manifest and run `npm run pack:extension` (needs a `tar` that writes zip files, such as the one in Windows).
 

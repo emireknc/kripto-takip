@@ -1,5 +1,5 @@
 import type { AnalysisTimeframe } from "./analysis";
-import { UUID } from "./journal";
+import { parseLines, UUID, type Line } from "./journal";
 import type { Coin, Side } from "./types";
 
 /** The only page that may talk to the extension panel. */
@@ -15,6 +15,7 @@ export interface ChartState {
   interval: string;
   position: { side: Side; entry: number; target: number; stop: number } | null;
   tools: string[];
+  lines: Line[];
 }
 
 /** Checks a message from the extension; null when it is something else. */
@@ -39,6 +40,7 @@ export function parseState(raw: unknown): ChartState | null {
     interval: text(s.interval),
     position: good ? { side: p.side, entry: p.entry, target: p.target, stop: p.stop } : null,
     tools: Array.isArray(s.tools) ? s.tools.filter((t): t is string => typeof t === "string" && /^\w{1,40}$/.test(t)) : [],
+    lines: parseLines(s.lines),
   };
 }
 

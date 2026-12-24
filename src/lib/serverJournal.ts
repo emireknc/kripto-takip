@@ -34,8 +34,10 @@ export async function syncTrades(code: string, trades: Trade[], removed: string[
     const best = old ? newer(old.data, t) : t;
     if (best === old?.data) continue;
     if (!old) added++;
-    byId.set(t.id, { id: t.id, removed: false, data: best });
-    writes.set(t.id, row(code, t.id, best));
+    // Browsers drop the context once it is stored, so an update arrives without it.
+    const data = { ...best, context: old?.data.context ?? best.context };
+    byId.set(t.id, { id: t.id, removed: false, data });
+    writes.set(t.id, row(code, t.id, data));
   }
   for (const id of removed) {
     const old = byId.get(id);
@@ -52,7 +54,7 @@ export async function syncTrades(code: string, trades: Trade[], removed: string[
   if (writes.size) await db("trades?on_conflict=code,id", "POST", [...writes.values()], "resolution=merge-duplicates");
   return [...byId.values()]
     .filter((r) => !r.removed)
-    .map((r) => r.data)
+    .map((r) => ({ ...r.data, context: undefined }))
     .sort((a, b) => b.added - a.added);
 }
 

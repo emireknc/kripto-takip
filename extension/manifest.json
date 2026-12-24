@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Kripto Takip - CoinGlass risk paneli",
   "short_name": "Kripto Takip",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "CoinGlass Legend'da çizdiğin Long/Short kutusunu okur, riskini yanında gösterir. İşlem açmaz.",
   "minimum_chrome_version": "111",
   "permissions": ["storage"],

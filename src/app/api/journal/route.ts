@@ -6,7 +6,7 @@ const no = (status: number, error: string) => Response.json({ error }, { status 
 /** Keeps one person's journal the same in the extension and on the site. The random code is the only key to it. */
 export async function POST(request: Request) {
   const text = await request.text();
-  if (text.length > 400_000) return no(413, "too large");
+  if (text.length > 2_000_000) return no(413, "too large");
   let body: { code?: unknown; trades?: unknown; removed?: unknown } | null;
   try {
     body = JSON.parse(text);

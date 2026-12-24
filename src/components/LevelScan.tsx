@@ -11,7 +11,7 @@ import { coins, useTicker } from "@/state/market";
 import { WatchButton } from "./Search";
 import { Info, Message, Panel } from "./ui";
 
-function Row({ spot: { id, side, zone, agrees } }: { spot: Spot }) {
+function Row({ spot: { id, side, zone, agrees }, framed }: { spot: Spot; framed?: boolean }) {
   const coin = useStore(coins).byId.get(id);
   const now = useTicker(id)?.price;
   if (!coin) return null;
@@ -19,7 +19,11 @@ function Row({ spot: { id, side, zone, agrees } }: { spot: Spot }) {
   const broken = now !== undefined && (long ? now < zone.low : now > zone.high);
   return (
     <li className="flex items-center border-b border-line last:border-0 hover:bg-raised/50">
-      <Link href={`/coin/${encodeURIComponent(id)}`} className="min-w-0 flex-1 px-3 py-2 text-sm">
+      <Link
+        href={`/coin/${encodeURIComponent(id)}`}
+        target={framed ? "_blank" : undefined}
+        className="min-w-0 flex-1 px-3 py-2 text-sm"
+      >
         <span className="flex flex-wrap items-baseline gap-x-3">
           <strong>{coin.base}</strong>
           <span className={long ? "text-up" : "text-down"}>{long ? "Destekte, long tarafı" : "Dirençte, short tarafı"}</span>
@@ -35,13 +39,13 @@ function Row({ spot: { id, side, zone, agrees } }: { spot: Spot }) {
           {now !== undefined && ` · şu an ${price(now, coin.decimals)}`}
         </span>
       </Link>
-      <WatchButton id={id} base={coin.base} />
+      {!framed && <WatchButton id={id} base={coin.base} />}
     </li>
   );
 }
 
-/** Busy coins whose price stands at an often-touched support or resistance. */
-export function LevelScan() {
+/** Busy coins whose price stands at an often-touched support or resistance. `framed`: inside the extension. */
+export function LevelScan({ framed }: { framed?: boolean }) {
   const { checked, done } = useBusiest();
   const results = useStore(analyses);
   const spots = rankSpots(
@@ -79,7 +83,7 @@ export function LevelScan() {
       {spots.length ? (
         <ul>
           {spots.map((s) => (
-            <Row key={s.id} spot={s} />
+            <Row key={s.id} spot={s} framed={framed} />
           ))}
         </ul>
       ) : (

@@ -87,3 +87,11 @@ it("reports coins, hours and drawings only after ten results", () => {
   expect(labels(9)).not.toContain("Coin: BTC");
   expect(labels(10)).toEqual(expect.arrayContaining(["Coin: BTC", "Gece (00-06)", "Trend çizgisi çizdiğinde"]));
 });
+
+it("keeps the context of a trade, without what is malformed", () => {
+  const id = "0b7f1c52-4a5e-4c1d-9a43-0d7a54a0c1aa";
+  const line = { type: "trendLine", points: [{ time: 1, price: 2 }] };
+  const context = { tf: "1h", leverage: 10, lines: [line, { type: "<b>", points: [] }], zones: [{ price: 1, long: 2, short: 0 }] };
+  expect(parseTrade({ ...trade({ id }), context })?.context).toEqual({ ...context, lines: [line] });
+  expect(parseTrade({ ...trade({ id }), context: { leverage: "x", lines: 1 } })?.context).toEqual({ lines: [], zones: [] });
+});

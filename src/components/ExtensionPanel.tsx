@@ -13,6 +13,7 @@ import type { Coin } from "@/lib/types";
 import manifest from "../../extension/manifest.json";
 import { JournalPanel } from "./Journal";
 import { LearnPanel } from "./Learn";
+import { LevelScan } from "./LevelScan";
 import { NewsPanel } from "./News";
 import { RiskPanel } from "./RiskPanel";
 import { Message } from "./ui";
@@ -24,10 +25,10 @@ function CoinPart({ coin, state, tf }: { coin: Coin; state: ChartState; tf: Anal
   useAnalysis(coin.id, "15m");
   const { data, error } = useAnalysis(coin.id, tf);
   const bins = useZones(coin.id, data);
-  const { position, tools } = state;
+  const { position, tools, lines } = state;
   const drawn = useMemo(
-    () => position && { ...position, tools, decimals: coin.decimals },
-    [position, tools, coin.decimals],
+    () => position && { ...position, tools, lines, decimals: coin.decimals },
+    [position, tools, lines, coin.decimals],
   );
   const far = position && current && Math.abs(position.entry / current - 1) > 0.5;
   return (
@@ -58,6 +59,7 @@ function CoinPart({ coin, state, tf }: { coin: Coin; state: ChartState; tf: Anal
       <ZonesPanel coin={coin} bins={bins} current={current ?? data?.price ?? 0} />
       <RiskPanel key={coin.id} coin={coin} tf={tf} current={current} drawn={drawn} />
       <LearnPanel key={`${coin.id}-${tf}`} coin={coin} tf={tf} />
+      <LevelScan framed />
       <NewsPanel key={`news-${coin.id}`} base={coin.base} />
       <JournalPanel coin={coin} />
     </>

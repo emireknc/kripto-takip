@@ -2,6 +2,51 @@ import { TAKER_FEE } from "@/config/analysis";
 import type { Sentiment } from "./news/types";
 import type { Candle, Direction, Market, Side } from "./types";
 
+/** Another drawing on the chart, e.g. a trend line. */
+export interface Line {
+  type: string;
+  points: { time: number; price: number }[];
+}
+
+/** What cannot be found out later. Kept for learning from the trades; only the server needs it. */
+export interface Context {
+  tf?: string;
+  leverage?: number;
+  lines?: Line[];
+  /** Densest estimated liquidation zones, USDT. */
+  zones?: { price: number; long: number; short: number }[];
+}
+
+export const MOST_LINES = { lines: 20, points: 10 };
+
+const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/** Keeps well-formed drawings and drops the rest. */
+export function parseLines(raw: unknown): Line[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, MOST_LINES.lines).flatMap((l) => {
+    if (!l || typeof l.type !== "string" || !/^\w{1,40}$/.test(l.type) || !Array.isArray(l.points)) return [];
+    const points = (l.points as Line["points"])
+      .slice(0, MOST_LINES.points)
+      .flatMap((p) => (isNumber(p?.time) && isNumber(p?.price) ? [{ time: p.time, price: p.price }] : []));
+    return points.length ? [{ type: l.type, points }] : [];
+  });
+}
+
+function parseContext(raw: unknown): Context | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const c = raw as Context;
+  const zones = (Array.isArray(c.zones) ? c.zones : [])
+    .slice(0, 10)
+    .flatMap((z) => ([z?.price, z?.long, z?.short].every(isNumber) ? [{ price: z.price, long: z.long, short: z.short }] : []));
+  return {
+    ...(typeof c.tf === "string" && /^\w{1,5}$/.test(c.tf) && { tf: c.tf }),
+    ...(isNumber(c.leverage) && { leverage: c.leverage }),
+    lines: parseLines(c.lines),
+    zones,
+  };
+}
+
 /** A trade the visitor wrote down, frozen at that moment. */
 export interface Trade {
   id: string;
@@ -25,6 +70,8 @@ export interface Trade {
   exit?: number;
   /** Kinds of other drawings on the CoinGlass chart when the trade was added. */
   tools?: string[];
+  /** Dropped from the browser once the server has it. */
+  context?: Context;
   /** Candles before this time have been checked. */
   checked: number;
 }
@@ -44,7 +91,7 @@ export function newer(a: Trade, b: Trade): Trade {
 export function parseTrade(raw: unknown): Trade | null {
   if (!raw || typeof raw !== "object") return null;
   const t = raw as Trade;
-  const number = (v: unknown) => typeof v === "number" && Number.isFinite(v);
+  const number = isNumber;
   const maybe = (v: unknown) => v === undefined || number(v);
   const ok =
     typeof t.id === "string" &&
@@ -69,9 +116,11 @@ export function parseTrade(raw: unknown): Trade | null {
   if (!ok) return null;
   const { id, coinId, base, market, decimals, side, entry, target, stop, added, score, direction, news } = t;
   const { status, filled, closed, exit, checked, tools } = t;
+  const context = parseContext(t.context);
   return {
     ...{ id, coinId, base, market, decimals, side, entry, target, stop, added, score, direction, news },
     ...{ status, filled, closed, exit, checked, tools },
+    ...(context && { context }),
   };
 }
 

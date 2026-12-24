@@ -145,8 +145,8 @@ export function RiskPanel({
 
   const save = () => {
     const missing = !(entryPrice > 0 && +target > 0 && +stop > 0);
-    const position = { side, entry: entryPrice, target: +target, stop: +stop, tools: drawn?.tools };
-    setSaved({ key, error: missing ? "Günlük için giriş, hedef ve stop gerekli." : addPosition(coin, position) });
+    const position = { side, entry: entryPrice, target: +target, stop: +stop, tools: drawn?.tools, lines: drawn?.lines };
+    setSaved({ key, error: missing ? "Günlük için giriş, hedef ve stop gerekli." : addPosition(coin, { ...position, leverage: +leverage || undefined, tf }) });
   };
 
   const warning = !result
