@@ -1,6 +1,7 @@
 import { LEARN, TAKER_FEE } from "@/config/analysis";
 import { forecast, type Forecast } from "./forecast";
 import { atr, ema, macd, rsi, sma } from "./indicators";
+import { adverseMoves } from "./touch";
 import type { Candle, Side } from "./types";
 import { volatility, VOLATILITY_WARMUP } from "./volatility";
 
@@ -37,6 +38,8 @@ export interface Range {
   high: number;
   /** How often the price really ended inside such a range during the exam. */
   held: number;
+  /** Worst moves against each side on the way there; see touch.ts. */
+  adverse: Record<Side, number[]>;
 }
 
 export interface Learned {
@@ -234,6 +237,7 @@ export function learn(candles: Candle[]): Learned | null {
       low: candles[last].close * (1 + lowNow * sizeNow(last)),
       high: candles[last].close * (1 + highNow * sizeNow(last)),
       held: later.filter((m) => m >= low && m <= high).length / later.length,
+      adverse: adverseMoves(candles, h, sizeNow),
     };
   });
 

@@ -267,7 +267,7 @@ function CoinView({ coin }: { coin: Coin }) {
           <JournalPanel coin={coin} />
           <LevelsPanel coin={coin} data={data} />
           <ZonesPanel coin={coin} bins={bins} current={t?.price ?? data?.price ?? 0} />
-          <RiskPanel coin={coin} current={t?.price} />
+          <RiskPanel coin={coin} tf={analysisTf} current={t?.price} />
           <AlertsPanel coin={coin} current={t?.price} />
           <BacktestPanel key={analysisTf} coin={coin} tf={analysisTf} />
         </div>

@@ -2,9 +2,14 @@
 
 import { useState } from "react";
 import { TAKER_FEE } from "@/config/analysis";
+import type { AnalysisTimeframe } from "@/lib/analysis";
+import { duration } from "@/lib/drawings";
 import { price } from "@/lib/format";
 import { calculateRisk } from "@/lib/liquidation";
-import type { Coin, Side } from "@/lib/types";
+import { RELEASES } from "@/lib/releases";
+import { touchChance } from "@/lib/touch";
+import { INTERVAL_MS, type Coin, type Side } from "@/lib/types";
+import { useLearned } from "@/state/learned";
 import { Info, Panel } from "./ui";
 
 const money = (v: number) => price(v, 2);
@@ -27,7 +32,70 @@ function Field({ label, value, onChange, hint }: { label: string; value: string;
   );
 }
 
-export function RiskPanel({ coin, current }: { coin: Coin; current: number | undefined }) {
+const chance = (v: number) => (v < 0.01 ? "%1’den az" : v > 0.99 ? "%99’dan fazla" : `%${Math.round(v * 100)}`);
+
+/** Distances are shares of the entry price; null leaves the column out. */
+function TouchChances(props: { coin: Coin; tf: AnalysisTimeframe; side: Side; stop: number | null; liquidation: number | null }) {
+  const { coin, side, stop, liquidation } = props;
+  // On 4h the chances were off for long spans, so longer charts use 1h.
+  const tf = props.tf === "4h" || props.tf === "1d" ? "1h" : props.tf;
+  const { data, error } = useLearned([coin], tf)[coin.id];
+  if (!data)
+    return (
+      <p className={`text-sm ${error ? "text-warn" : "text-muted"}`}>
+        {error
+          ? `Değme ihtimali hesaplanamadı: ${error} Yeniden deneniyor.`
+          : data === null
+            ? "Bu coinin geçmişi değme ihtimali için çok kısa."
+            : "Değme ihtimali hesaplanıyor…"}
+      </p>
+    );
+  const rows = data.ranges.map((r) => ({
+    time: duration(r.candles * INTERVAL_MS[tf]),
+    stop: stop === null ? null : touchChance(r.adverse[side], stop),
+    liquidation: liquidation === null ? null : touchChance(r.adverse[side], liquidation),
+  }));
+  // Short charts have seen only a few releases, so their chances are rougher then.
+  const span = data.ranges[data.ranges.length - 1].candles * INTERVAL_MS[tf];
+  const rough = tf !== "1h" && RELEASES.some((r) => r.time >= data.asOf && r.time < data.asOf + span);
+  const tight = rows.find((r) => r.stop !== null && r.stop >= 0.5);
+  return (
+    <div>
+      <h3 className="text-sm font-semibold">Fiyat buralara değer mi? (tahmini)</h3>
+      <table className="mt-1 w-full text-sm">
+        <thead className="text-xs text-muted">
+          <tr>
+            <th className="py-1 text-left font-normal">Süre içinde</th>
+            {stop !== null && <th className="text-right font-normal">Stopa değme</th>}
+            {liquidation !== null && <th className="text-right font-normal">Likidasyona değme</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.time} className="border-t border-line">
+              <td className="py-1.5">{r.time}</td>
+              {r.stop !== null && <td className="num text-right font-semibold">{chance(r.stop)}</td>}
+              {r.liquidation !== null && <td className="num text-right font-semibold">{chance(r.liquidation)}</td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {tight && (
+        <p role="status" className="mt-2 rounded bg-warn/15 p-2 text-sm text-warn">
+          Stop yakın: {tight.time} içinde değme ihtimali yarı yarıya ya da daha fazla. Yön doğru olsa bile stop çalışabilir.
+        </p>
+      )}
+      {rough && (
+        <p role="status" className="mt-2 text-sm text-warn">
+          Bu sürede önemli bir ABD verisi açıklanacak. İhtimaller 10 puan ya da daha fazla şaşabilir.
+        </p>
+      )}
+      {stop === null && <p className="mt-1 text-xs text-muted">Stop fiyatı girersen ona değme ihtimali de görünür.</p>}
+    </div>
+  );
+}
+
+export function RiskPanel({ coin, tf, current }: { coin: Coin; tf: AnalysisTimeframe; current: number | undefined }) {
   const [side, setSide] = useState<Side>("long");
   const [entry, setEntry] = useState("");
   const [leverage, setLeverage] = useState("10");
@@ -67,6 +135,16 @@ export function RiskPanel({ coin, current }: { coin: Coin; current: number | und
           <p>
             Bakım teminatı oranı coine ve pozisyon büyüklüğüne göre değişir. Kesin oranı ve likidasyon fiyatını Binance’te kontrol
             et.
+          </p>
+          <p>
+            Değme ihtimali, coinin geçmişinde fiyatın bu sürelerde ters yönde ne kadar gittiğinden hesaplanır ve şu anki
+            hareketliliğe göre ayarlanır. Pozisyon şimdi açılıyor sayılır. Hangi yönün kazanacağını söylemez. Aynı süre için 15m
+            ve 1h farklı sayı verebilir: 1h ve üstü günün saatini ve hafta sonunu da hesaba katar.
+          </p>
+          <p>
+            Son 90 günün sınavında söylenen ihtimalle gerçekleşen en fazla 5 puan ayrıştı. 5m ve 15m’de ABD verisi açıklanırken
+            fark daha büyük oldu. Çok düşük ihtimaller, ani çöküşlerde olduğundan küçük görünebilir. Binance likidasyonda mark
+            fiyatı kullanır, bu tahmin son fiyatı kullanır.
           </p>
         </Info>
       }
@@ -126,6 +204,15 @@ export function RiskPanel({ coin, current }: { coin: Coin; current: number | und
               </div>
             )}
           </dl>
+        )}
+        {result && !result.impossible && !result.stopOnWrongSide && (
+          <TouchChances
+            coin={coin}
+            tf={tf}
+            side={side}
+            stop={stop === "" || result.stopBeyondLiquidation ? null : Math.abs(+stop / entryPrice - 1)}
+            liquidation={result.liquidation > 0 ? result.liquidationDistance : null}
+          />
         )}
       </div>
     </Panel>
