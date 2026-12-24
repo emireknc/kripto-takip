@@ -69,6 +69,12 @@ export function estimates(
 export const fresh = (known: Estimate[], list: Estimate[]) =>
   list.filter((e) => !known.some((k) => k.coinId === e.coinId && k.tf === e.tf && k.candles === e.candles && k.due > e.asOf));
 
+/** The server's record comes first; what this browser wrote down only fills in coins and timeframes it lacks. */
+export function combine(shared: Estimate[], own: Estimate[]): Estimate[] {
+  const covered = new Set(shared.map((e) => `${e.coinId}|${e.tf}`));
+  return [...shared, ...own.filter((e) => !covered.has(`${e.coinId}|${e.tf}`))];
+}
+
 /** Null while candles of the period are missing. */
 export function settle(e: Estimate, candles: Candle[]): Estimate | null {
   const rows = candles.filter((c) => c.time >= e.asOf && c.time < e.due);

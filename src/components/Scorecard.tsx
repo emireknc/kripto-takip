@@ -4,9 +4,9 @@ import { LEARN } from "@/config/analysis";
 import { duration } from "@/lib/drawings";
 import { dateTime, price } from "@/lib/format";
 import { ENOUGH_LIVE, estimateId, grade, held, verdict, type Estimate, type Grade } from "@/lib/scorecard";
-import { useStore } from "@/lib/store";
 import { INTERVAL_MS, TIMEFRAMES, type Coin } from "@/lib/types";
-import { scorecard } from "@/state/scorecard";
+import { SERVER_RECORD } from "@/config/server";
+import { useScorecard } from "@/state/scorecard";
 import { Info, Message, Panel } from "./ui";
 
 const share = (part: number, all: number) => `%${Math.round((part / all) * 100)}`;
@@ -59,7 +59,7 @@ function Finished({ e }: { e: Estimate }) {
 
 /** How the site's own estimates turned out, for one coin or for all of them. */
 export function ScorecardPanel({ coin }: { coin?: Coin }) {
-  const all = useStore(scorecard);
+  const { list: all, loading, error } = useScorecard();
   const list = coin ? all.filter((e) => e.coinId === coin.id) : all;
   const done = list.filter((e) => e.result).sort((a, b) => b.due - a.due);
   const waiting = list.filter((e) => !e.result);
@@ -73,8 +73,8 @@ export function ScorecardPanel({ coin }: { coin?: Coin }) {
       action={
         <Info label="Canlı karne nasıl çalışır?">
           <p>
-            Site açıkken tahminlerini sonucu belli olmadan yazar ve sonradan değiştirmez. Süre dolunca Binance fiyatıyla kontrol
-            eder. Aynı coin, grafik ve süre için önceki tahmin bitmeden yenisi yazılmaz.
+            Site tahminlerini sonucu belli olmadan yazar ve sonradan değiştirmez. Süre dolunca Binance fiyatıyla kontrol eder.
+            Aynı coin, grafik ve süre için önceki tahmin bitmeden yenisi yazılmaz.
           </p>
           <p>
             Aralık, fiyatın süre sonunda söylenen aralıkta olup olmadığıdır; {share(LEARN.coverage, 1)} tutmalı. Stop,{" "}
@@ -82,13 +82,17 @@ export function ScorecardPanel({ coin }: { coin?: Coin }) {
             ikisi yakın olmalı. Yön, grafikteki tahmin çiziminin yönüdür; yazı tura da yaklaşık yarısını bilir.
           </p>
           <p>
-            Site kapalıyken yeni tahmin yazılmaz, ama yazılmış olanlar sonraki açılışta kontrol edilir. Karne yalnızca bu
-            tarayıcıda durur.
+            Sunucu {SERVER_RECORD.coins.map((c) => c.base).join(", ")} için {SERVER_RECORD.tf} tahminlerini 4 saatte bir kendisi
+            yazar; site kapalıyken de çalışır ve herkes aynı sonucu görür. Diğer coin ve grafikler yalnızca site açıkken yazılır
+            ve bu tarayıcıda durur.
           </p>
         </Info>
       }
     >
-      {!list.length ? (
+      {error && <Message error>Sunucudaki karne yüklenemedi, yalnızca bu tarayıcınınki görünüyor. Yeniden deneniyor.</Message>}
+      {loading && !list.length ? (
+        <Message>Yükleniyor…</Message>
+      ) : !list.length ? (
         <Message>Henüz tahmin yazılmadı. Öğrenen öneriler hesaplanınca ilk tahminler buraya kaydedilir.</Message>
       ) : (
         <>

@@ -39,6 +39,8 @@ npx vercel --prod
 | `src/lib/forecast.ts` | Paths drawn on the chart, taken from similar moments in the past, with their track record |
 | `src/lib/journal.ts` | Trade journal: follows trades and finds patterns in the results |
 | `src/lib/scorecard.ts` | Live record: estimates written down before their outcome, checked afterwards |
+| `src/lib/serverRecord.ts` | The part of the live record that the server keeps in Supabase |
+| `supabase/` | SQL for the tables and the hourly call |
 | `src/lib/drawings.ts` | Geometry of every drawing tool, shared by painting and clicking |
 | `src/components/drawingLayer.ts` | Paints drawings on the chart and handles mouse, touch and keyboard |
 | `src/state/` | Live prices, watchlist, analyses, liquidations, alerts |
@@ -48,7 +50,7 @@ npx vercel --prod
 
 ## Data sources
 
-Binance is called directly from the visitor's browser. All endpoints below sent `Access-Control-Allow-Origin: *` when tested on 2026-12-22, so there is no proxy, and Vercel's region does not affect Binance data.
+Binance is called directly from the visitor's browser, except for the server's live record, which Vercel calculates in Frankfurt. All endpoints below sent `Access-Control-Allow-Origin: *` when tested on 2026-12-22, so there is no proxy, and Vercel's region does not affect Binance data.
 
 - Spot REST (`api.binance.com`): `exchangeInfo`, `ticker/24hr`, `klines`
 - USDT-M futures REST (`fapi.binance.com`): `time`, `exchangeInfo`, `ticker/24hr`, `klines`, `premiumIndex`, `fundingInfo`, `openInterestHist`, `globalLongShortAccountRatio`
@@ -57,6 +59,12 @@ Binance is called directly from the visitor's browser. All endpoints below sent 
 - News RSS, read on the server and cached for 150 seconds: CoinDesk, Cointelegraph, Decrypt, CryptoSlate, The Block, Bitcoin Magazine
 - News translation, only when the visitor presses the button: MyMemory (`api.mymemory.translated.net`), called from the browser without a key
 - Calendar: Federal Reserve, BEA, and the White House schedule of principal economic indicators for 2027 (CPI and employment)
+
+### The shared live record
+
+Supabase calls `POST /api/scorecard/run` every hour. Once per four hours the site then checks finished estimates and writes new 1h ones for the 8 coins in `src/config/server.ts`; other calls return at once, so the open address cannot be used to waste processor time. Visitors read the result from `/api/scorecard`.
+
+To set it up again: run `supabase/schema.sql` in the SQL editor, set the project address in `src/config/server.ts`, add the project's secret key to Vercel as `SUPABASE_SECRET_KEY`, deploy, then run `supabase/schedule.sql`. The tables hold no personal data and are closed to the public key.
 
 ### Editing the calendar
 
@@ -90,7 +98,7 @@ Each entry in `events.json` has a local `date` and `time` with its `timeZone`; t
 
 - Learned suggestions do not use news, because adding a year of daily news tone (GDELT) to a BTC test did not clearly help: the average error fell from 2.80% to 2.72% and direction hits from 56% to 51% over 57 days. News mood and the visitor's own trades appear only in the journal statistics; they do not change the model.
 - With many coins and timeframes, one can pass the exam by luck. "Kanıtlandı" is evidence, not a promise.
-- The live record is written only while the site is open and learning that coin and timeframe: up to 8 watched coins on 1h on the home page, and the open chart on a coin page. It stays in one browser, keeps the last 2,000 estimates, and does not separate results from before and after a change to the model.
+- The server keeps the live record only for 8 coins on 1h, because one coin takes about 4 s of processor time and Vercel's free plan includes about 4 hours a month. Everything else is written only while the site is open and stays in that browser, which keeps the last 2,000 estimates, and does not separate results from before and after a change to the model.
 - The journal assumes fills exactly at the entry, target and stop. When a candle touches both target and stop, it counts as a stop. Price moves in the minute a trade is added are not checked.
 - Anyone whose network blocks Binance will see errors instead of data; the site does not route around that.
 - Binance publishes at most one liquidation per coin per second, so totals are lower than reality. They reset when the page reloads.

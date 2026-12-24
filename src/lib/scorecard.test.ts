@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { learn } from "./learn";
-import { ENOUGH_LIVE, estimates, fresh, grade, settle, verdict, type Estimate } from "./scorecard";
+import { combine, ENOUGH_LIVE, estimates, fresh, grade, settle, verdict, type Estimate } from "./scorecard";
 import { fromCloses } from "./testing";
 import { touchChance } from "./touch";
 
@@ -48,6 +48,12 @@ it("does not count the same move twice", () => {
   expect(fresh([base], [at(13), at(13, 16)])).toEqual([at(13, 16)]);
   expect(fresh([base], [at(14)])).toHaveLength(1);
   expect(fresh([base], [{ ...at(13), coinId: "YUSDT" }])).toHaveLength(1);
+});
+
+it("does not count a coin twice when the server follows it too", () => {
+  const own = [base, { ...base, coinId: "YUSDT" }, { ...base, tf: "5m" as const }];
+  expect(combine([{ ...base, asOf: 0 }], own)).toEqual([{ ...base, asOf: 0 }, own[1], own[2]]);
+  expect(combine([], own)).toEqual(own);
 });
 
 it("waits for enough results from enough days", () => {
