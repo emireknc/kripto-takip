@@ -1,6 +1,7 @@
 import { FORECAST } from "@/config/analysis";
 import { atr } from "./indicators";
 import type { Candle } from "./types";
+import { volatility, VOLATILITY_WARMUP } from "./volatility";
 
 /** What followed the moments in the coin's past that looked most like now. */
 export interface Forecast {
@@ -72,10 +73,13 @@ export function forecast(candles: Candle[]): Forecast | null {
   const a = Float64Array.from(atr(candles));
   if (a.subarray(FIRST - FORECAST.look).some((v) => !(v > 0))) return null;
   const move = (i: number, h: number) => (closes[i + h] - closes[i]) / a[i];
-  const moves = (h: number, cut: number) => {
+  const learnSize = volatility(candles);
+  /** Price range `h` candles after `cut`, learned only from what was known then. */
+  const range = (h: number, cut: number) => {
+    const size = learnSize(h, cut);
     const list: number[] = [];
-    for (let i = FIRST; i + h <= cut; i++) list.push(move(i, h));
-    return list;
+    for (let i = VOLATILITY_WARMUP; i + h <= cut; i++) list.push((closes[i + h] / closes[i] - 1) / size(i));
+    return edge(list).map((v) => closes[cut] * (1 + v * size(cut)));
   };
   const mean = (l: number[]) => l.reduce((s, v) => s + v, 0) / l.length;
 
@@ -83,12 +87,12 @@ export function forecast(candles: Candle[]): Forecast | null {
   let inside = 0;
   let direction = 0;
   // Each past forecast sees only candles up to its own moment.
-  for (let cut = last - horizon; days < exams && cut > 800; cut -= horizon) {
+  for (let cut = last - horizon; days < exams && cut > 1000; cut -= horizon) {
     const real = move(cut, horizon);
-    const [low, high] = edge(moves(horizon, cut));
+    const [low, high] = range(horizon, cut);
     const lean = mean(similar(closes, a, cut).map((i) => move(i, horizon)));
     days++;
-    if (real >= low && real <= high) inside++;
+    if (closes[cut + horizon] >= low && closes[cut + horizon] <= high) inside++;
     if (lean > 0 === real > 0) direction++;
   }
 
@@ -98,7 +102,7 @@ export function forecast(candles: Candle[]): Forecast | null {
   const rising = picked.filter((i) => move(i, horizon) > 0);
   const falling = picked.filter((i) => move(i, horizon) <= 0);
   const path = (list: number[]) => (list.length ? ahead.map((h) => price + a[last] * median(list.map((i) => move(i, h)))) : null);
-  const edges = ahead.map((h) => edge(moves(h, last)));
+  const edges = ahead.map((h) => range(h, last));
   return {
     time: candles[last].time,
     price,
@@ -106,8 +110,8 @@ export function forecast(candles: Candle[]): Forecast | null {
     down: path(falling),
     rose: rising.length,
     matches: picked.length,
-    low: edges.map(([v]) => price + a[last] * v),
-    high: edges.map(([, v]) => price + a[last] * v),
+    low: edges.map(([v]) => v),
+    high: edges.map(([, v]) => v),
     exam: { days, inside, direction, proven: direction / days - 1.96 * Math.sqrt(0.25 / days) > 0.5 },
   };
 }

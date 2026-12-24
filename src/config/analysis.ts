@@ -73,6 +73,11 @@ export const LEARN = {
   confidence: 1.64,
   /** Horizons in candles for the expected price range, which should hold this often. */
   horizons: [4, 16, 48],
+  /**
+   * Candle length from which ranges use learned volatility instead of ATR. On 5m
+   * and 15m it made the ranges hold less often, so those keep ATR.
+   */
+  volatilityFrom: 3_600_000,
   coverage: 0.8,
 } as const;
 

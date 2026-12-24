@@ -42,6 +42,10 @@ const HowItLearns = () => (
       kayması dahil değildir. R, riske attığın tutardır.
     </p>
     <p>
+      Aralık, coinin son günlerde ne kadar oynadığına göre daralır veya genişler. 1h ve üstünde günün saatini ve hafta sonunu da
+      öğrenir.
+    </p>
+    <p>
       Grafikteki kesikli çizgiler, geçmişte şu ana en çok benzeyen anlardan sonra yükselenlerin ve düşenlerin orta değeridir.
       Fiyat bu çizgiyi adım adım izlemez.
     </p>

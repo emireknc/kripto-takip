@@ -35,6 +35,7 @@ npx vercel --prod
 | `src/lib/news/sentiment.ts` | `analyzeSentiment()`: replace its body to connect an AI model |
 | `src/lib/news/digest.ts` | `summarizeDay()`: the daily summary; replace its body to connect an AI model |
 | `src/lib/learn.ts` | Learned suggestions and price ranges, run in `learn.worker.ts` |
+| `src/lib/volatility.ts` | Learns how large the next moves are likely to be, for the ranges |
 | `src/lib/forecast.ts` | Paths drawn on the chart, taken from similar moments in the past, with their track record |
 | `src/lib/journal.ts` | Trade journal: follows trades and finds patterns in the results |
 | `src/lib/drawings.ts` | Geometry of every drawing tool, shared by painting and clicking |
@@ -73,6 +74,8 @@ Each entry in `events.json` has a local `date` and `time` with its `timeZone`; t
 - On 2026-12-24, none of BTC, ETH, SOL, BNB, XRP and DOGE on 15m, 1h and 4h passed that exam. The 80% price ranges held 76-83% of the time.
 - The dashed paths on the chart are the median of what followed the 25 past moments most like now, separately for those that rose and fell. The panel shows how the last 90 such forecasts turned out.
 - Direction could not be predicted: on 2026-12-24, ten settings scored 47-51% on 180 older days of six coins, and the best one 53% on the last 90 days. The range did hold about 80% of the time for BTC.
+- On 1h and longer, the ranges adapt to learned volatility: recent movement over several spans, the hour of the day and weekends. Compared with ATR alone on unseen data, the range error fell by 1-2% on 1h, 2-4% on 4h and 1-8% on 1d. On 15m the ranges held less often (76-79% instead of 80%), so 5m and 15m keep ATR.
+- Tried for the direction on 2026-12-24 and left out, because none beat chance on 360 older days: learning from six coins together, three years of history, fewer overlapping samples, combined features and five other target/stop pairs. The best of them lost 0.33R per trade on the last 90 days.
 - It learns again at every candle close while the page is open. Nothing runs on a server: after days away, the missing candles are loaded from Binance.
 - The journal follows trades added from a long or short box and stores the direction score and news mood of that moment. Patterns are described after 10 finished trades.
 
