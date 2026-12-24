@@ -3,7 +3,7 @@ import { forecast, type Forecast } from "./forecast";
 import { atr, ema, macd, rsi, sma } from "./indicators";
 import { adverseMoves } from "./touch";
 import type { Candle, Side } from "./types";
-import { volatility, VOLATILITY_WARMUP } from "./volatility";
+import { rangeVolatility, volatility, VOLATILITY_WARMUP } from "./volatility";
 
 /**
  * Learns from a coin's own history. For every past candle it asks whether a
@@ -213,7 +213,8 @@ export function learn(candles: Candle[]): Learned | null {
     };
   };
 
-  const learnSize = volatility(candles);
+  const learnSize = rangeVolatility(candles);
+  const touchSize = volatility(candles);
   const ranges = LEARN.horizons.map((h): Range => {
     const move = (i: number) => candles[i + h].close / candles[i].close - 1;
     /** Moves relative to their expected size. */
@@ -237,7 +238,7 @@ export function learn(candles: Candle[]): Learned | null {
       low: candles[last].close * (1 + lowNow * sizeNow(last)),
       high: candles[last].close * (1 + highNow * sizeNow(last)),
       held: later.filter((m) => m >= low && m <= high).length / later.length,
-      adverse: adverseMoves(candles, h, sizeNow),
+      adverse: adverseMoves(candles, h, touchSize(h, last)),
     };
   });
 

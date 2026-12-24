@@ -138,8 +138,8 @@ export function RiskPanel({ coin, tf, current }: { coin: Coin; tf: AnalysisTimef
           </p>
           <p>
             Değme ihtimali, coinin geçmişinde fiyatın bu sürelerde ters yönde ne kadar gittiğinden hesaplanır ve şu anki
-            hareketliliğe göre ayarlanır. Pozisyon şimdi açılıyor sayılır. Hangi yönün kazanacağını söylemez. Aynı süre için 15m
-            ve 1h farklı sayı verebilir: 1h ve üstü günün saatini ve hafta sonunu da hesaba katar.
+            hareketliliğe göre ayarlanır. Pozisyon şimdi açılıyor sayılır. Hangi yönün kazanacağını söylemez. Günün saati ve hafta
+            sonu da hesaba katılır. Aynı süre için 15m ve 1h biraz farklı sayı verebilir.
           </p>
           <p>
             Son 90 günün sınavında söylenen ihtimalle gerçekleşen en fazla 5 puan ayrıştı. 5m ve 15m’de ABD verisi açıklanırken

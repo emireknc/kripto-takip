@@ -32,19 +32,19 @@ function solve(A: number[][], b: number[]): number[] {
  *
  * The returned function learns from moves over `h` candles that ended by candle
  * `until`, and gives the expected size of a move at candle i as a share of price.
- * On short timeframes it is the ATR, adjusted only for the releases.
+ * With `simple` it is the ATR, adjusted only for the releases.
  */
 export function volatility(
   candles: Candle[],
   releases: Release[] = RELEASES,
+  simple = false,
 ): (h: number, until: number) => (i: number) => number {
   const a = atr(candles);
   const step = candles[0].closeTime + 1 - candles[0].time;
-  const short = step < LEARN.volatilityFrom;
   // Releases before the first known one would look like ordinary hours.
   const known = releases.length > 0 && candles[0].time >= releases[0].time && step < DAY;
   const times = known ? RELEASE_KINDS.map((kind) => releases.filter((r) => r.kind === kind).map((r) => r.time)) : [];
-  if (short && !known) return () => (i) => a[i] / candles[i].close;
+  if (simple && !known) return () => (i) => a[i] / candles[i].close;
 
   const sums = [0];
   candles.forEach((c, i) => sums.push(sums[i] + (i ? Math.log(c.close / candles[i - 1].close) ** 2 : 0)));
@@ -53,7 +53,7 @@ export function volatility(
   const logAtr = candles.map((c, i) => Math.log(a[i] / c.close + 1e-9));
   const recent = candles.map((_, i) => {
     if (i < VOLATILITY_WARMUP) return [];
-    return short ? [1] : [1, logAtr[i], ...[6, 24, 96, 480].map((n) => size(i - n, i))];
+    return simple ? [1] : [1, logAtr[i], ...[6, 24, 96, 480].map((n) => size(i - n, i))];
   });
   /** First release of each kind at or after the close of candle i. */
   const next = times.map((list) => {
@@ -68,7 +68,7 @@ export function volatility(
     const row = (i: number) => {
       const close = candles[i].closeTime + 1;
       const x = [...recent[i], ...next.map((list) => (list[i] < close + h * step ? 1 : 0))];
-      if (short) return x;
+      if (simple) return x;
       const middle = close + (h * step) / 2;
       const hour = ((middle % DAY) / DAY) * 2 * Math.PI;
       const weekday = new Date(middle).getUTCDay();
@@ -76,7 +76,7 @@ export function volatility(
       x.push(Math.sin(hour), Math.cos(hour), Math.sin(2 * hour), Math.cos(2 * hour), weekend);
       return x;
     };
-    const base = (i: number) => (short ? logAtr[i] : 0);
+    const base = (i: number) => (simple ? logAtr[i] : 0);
     const k = row(VOLATILITY_WARMUP).length;
     const A = Array.from({ length: k }, (_, i) => Array.from({ length: k }, (_, j) => (i === j ? 1 : 0)));
     const b = new Array<number>(k).fill(0);
@@ -92,3 +92,7 @@ export function volatility(
     return (i) => Math.exp(base(i) + row(i).reduce((s, v, j) => s + v * w[j], 0));
   };
 }
+
+/** The volatility used for price ranges. */
+export const rangeVolatility = (candles: Candle[]) =>
+  volatility(candles, RELEASES, candles[0].closeTime + 1 - candles[0].time === LEARN.atrRanges);

@@ -1,7 +1,7 @@
 import { FORECAST } from "@/config/analysis";
 import { atr } from "./indicators";
 import type { Candle } from "./types";
-import { volatility, VOLATILITY_WARMUP } from "./volatility";
+import { rangeVolatility, VOLATILITY_WARMUP } from "./volatility";
 
 /** What followed the moments in the coin's past that looked most like now. */
 export interface Forecast {
@@ -73,7 +73,7 @@ export function forecast(candles: Candle[]): Forecast | null {
   const a = Float64Array.from(atr(candles));
   if (a.subarray(FIRST - FORECAST.look).some((v) => !(v > 0))) return null;
   const move = (i: number, h: number) => (closes[i + h] - closes[i]) / a[i];
-  const learnSize = volatility(candles);
+  const learnSize = rangeVolatility(candles);
   /** Price range `h` candles after `cut`, learned only from what was known then. */
   const range = (h: number, cut: number) => {
     const size = learnSize(h, cut);

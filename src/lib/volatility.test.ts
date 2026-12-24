@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { fromCloses } from "./testing";
-import { volatility, VOLATILITY_WARMUP } from "./volatility";
+import { rangeVolatility, volatility, VOLATILITY_WARMUP } from "./volatility";
 
 const HOUR = 3_600_000;
 
@@ -25,12 +25,18 @@ it("learns which hours are livelier", () => {
   expect(wild / quiet).toBeGreaterThan(2);
 });
 
-it("keeps the ATR on short timeframes", () => {
-  const c = fromCloses(Array(600).fill(100), 900_000, 0, 1);
-  expect(volatility(c)(4, 550)(599)).toBeCloseTo(0.02);
+it("keeps the ATR for ranges on 15m only", () => {
+  const flat = (step: number) => fromCloses(Array(600).fill(100), step, 0, 1);
+  expect(rangeVolatility(flat(900_000))(4, 550)(599)).toBeCloseTo(0.02);
+  // The closes never move, which only the learned version notices.
+  expect(rangeVolatility(flat(300_000))(4, 550)(599)).toBeLessThan(0.001);
 });
 
-it.each([900_000, HOUR])("expects more around a release than without one", (step) => {
+it.each([
+  [900_000, true],
+  [900_000, false],
+  [HOUR, false],
+])("expects more around a release than without one (%i, simple: %s)", (step, simple) => {
   let seed = 3;
   let p = 1000;
   const start = 100 * 86_400_000;
@@ -44,11 +50,11 @@ it.each([900_000, HOUR])("expects more around a release than without one", (step
     start,
   );
   const releases = Array.from({ length: 11 }, (_, i) => ({ kind: "cpi" as const, time: start + i * 300 * step }));
-  const at = volatility(c, releases)(1, 2950);
+  const at = volatility(c, releases, simple)(1, 2950);
   // Candle 2999 closes exactly when the coming release at candle 3000 starts.
   expect(at(2999) / at(2998)).toBeGreaterThan(2);
   // Older history than the known releases: the calendar is left out.
-  const without = volatility(c, releases.slice(2))(1, 2950);
+  const without = volatility(c, releases.slice(2), simple)(1, 2950);
   expect(without(2999) / without(2998)).toBeLessThan(1.5);
 });
 
