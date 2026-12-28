@@ -39,7 +39,7 @@ export async function getJson<T>(url: string, attempts = 4): Promise<T> {
       throw new DataError(`Binance isteği reddetti (${status}).`);
     }
     if (attempt + 1 >= attempts)
-      throw new DataError(status === 429 || status === 418 ? "Binance istek sınırına ulaşıldı." : "Binance'e ulaşılamadı.");
+      throw new DataError(status === 429 || status === 418 ? "Binance istek sınırına ulaşıldı." : "Binance'e ulaşılamadı, bu internet ağı engelliyor olabilir.");
     if (status !== 429 && status !== 418) await sleep(1000 * 2 ** attempt);
   }
 }

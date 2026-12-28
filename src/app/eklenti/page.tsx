@@ -58,7 +58,11 @@ export default function Page() {
             CoinGlass’ın her sayfasında görünür.
           </li>
           <li>
-            <strong>Panel boş kalıyorsa:</strong> reklam engelleyiciyi veya VPN’i CoinGlass için kapatıp sayfayı yenile.
+            <strong>Panel boş kalıyorsa:</strong> reklam engelleyiciyi CoinGlass için kapatıp sayfayı yenile.
+          </li>
+          <li>
+            <strong>“Binance’e ulaşılamadı” diyorsa:</strong> kurulum tamam, ama bağlı olduğun internet Binance’i açmıyor olabilir.
+            Fiyatlar Binance’ten geldiği için o ağda hesap yapılamaz.
           </li>
           <li>
             <strong>Yeni sürüm kurarken:</strong> önce eklentiler sayfasından eskisini kaldır, yoksa iki panel açılır. 1.2.0’dan eski
