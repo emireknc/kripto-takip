@@ -2,7 +2,7 @@
 (async () => {
   const SITE = "https://kripto-takip-sable.vercel.app";
   // Read once: after an update the old tab can no longer ask for it.
-  const { version } = chrome.runtime.getManifest();
+  const { version, key } = chrome.runtime.getManifest();
   const saved = await chrome.storage.local.get(["code", "closed"]);
   const remember = (closed) => {
     try {
@@ -59,7 +59,7 @@
 
   const send = () =>
     frame?.contentWindow?.postMessage(
-      { type: "state", version, code, ...state },
+      { type: "state", version, store: !key, code, ...state },
       SITE,
     );
 

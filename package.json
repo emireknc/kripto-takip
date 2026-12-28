@@ -9,7 +9,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "pack:extension": "tar -a -cf public/kripto-takip-eklenti.zip -C extension manifest.json panel.js reader.js"
+    "pack:extension": "node scripts/pack-extension.mjs"
   },
   "dependencies": {
     "fast-xml-parser": "^5.12.1",

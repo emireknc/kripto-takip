@@ -7,6 +7,8 @@ export const COINGLASS = "https://www.coinglass.com";
 
 export interface ChartState {
   version: string;
+  /** Installed from a store, which updates it by itself. */
+  store: boolean;
   code: string;
   status: "ok" | "loading" | "unreadable" | "old";
   exchange: string;
@@ -32,6 +34,7 @@ export function parseState(raw: unknown): ChartState | null {
     [p.entry, p.target, p.stop].every((v) => typeof v === "number" && Number.isFinite(v) && v > 0);
   return {
     version: text(s.version),
+    store: s.store === true,
     code: s.code,
     status,
     exchange: text(s.exchange),

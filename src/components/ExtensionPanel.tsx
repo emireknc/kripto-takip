@@ -88,7 +88,7 @@ export function ExtensionPanel() {
   const coin = state?.symbol ? coinFor(state, byId) : undefined;
   return (
     <div className="space-y-3">
-      {state && state.version !== manifest.version && (
+      {state && !state.store && state.version !== manifest.version && (
         <p className="rounded bg-warn/15 p-2 text-sm text-warn">
           Eklentinin yeni sürümü var.{" "}
           <a href="/eklenti" target="_blank" rel="noopener" className="underline">

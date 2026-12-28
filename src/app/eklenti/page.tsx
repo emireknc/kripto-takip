@@ -79,6 +79,11 @@ export default function Page() {
             işlemler de oraya gider.
           </li>
           <li>Şifreni, bakiyeni, CoinGlass veya Binance hesabını ve başka siteleri okumaz. İşlem açmaz.</li>
+          <li>
+            <Link href="/eklenti/gizlilik" className="text-accent underline">
+              Gizlilik bildiriminin tamamı
+            </Link>
+          </li>
           <li>Paneli ✕ ile kapatınca hiçbir şey çalışmaz. “Kripto Takip” düğmesine basana kadar kapalı kalır.</li>
         </ul>
       </Panel>

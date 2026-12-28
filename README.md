@@ -60,8 +60,8 @@ npx vercel --prod
 - `panel.js` shows `/eklenti/panel` in a frame. Almost everything lives on the site, so most changes need no reinstall.
 - Each saved trade also stores what cannot be found later: the other drawings with their positions, the leverage, the timeframe and the densest liquidation zones. Nothing learns from these yet; that needs a few hundred finished trades.
 - Nothing is saved until the visitor presses the save button. Journals are stored in the `trades` table under a random code that acts as the key: whoever has the code can read and change that journal.
-- The `key` in the manifest is a public key that keeps the extension's id, and so its saved journal code, the same in whatever folder it is unpacked. A store upload needs it removed.
-- After changing the extension, raise the version in the manifest and run `npm run pack:extension` (needs a `tar` that writes zip files, such as the one in Windows).
+- The `key` in the manifest is a public key that keeps the extension's id, and so its saved journal code, the same in whatever folder it is unpacked. Stores give their own id, so it is left out of the store package.
+- After changing the extension, raise the version in the manifest and run `npm run pack:extension`. It writes `public/kripto-takip-eklenti.zip` for installing by hand and `store/kripto-takip-magaza.zip` for the stores. Listing texts are in `store/listing.md`; the privacy notice is `/eklenti/gizlilik`.
 
 ## Data sources
 
@@ -129,3 +129,7 @@ Each entry in `events.json` has a local `date` and `time` with its `timeZone`; t
 - Coins with a futures market show futures only; there is no switch to their spot chart.
 - The risk calculator does not know the exact maintenance margin tier of each coin, because Binance requires an account for it. The rate can be edited.
 - News is in English with a translate button. The free translation service has a daily limit per visitor; after that the page offers a Google Translate link. Machine translations can be wrong. News labels come from simple keyword rules that are often wrong: on 100 headlines from December 2026, labelled by hand (by Claude) without seeing the site's labels, 57 matched. The rules were then corrected on those same headlines (64 match), so a fair new number needs new headlines.
+
+## Publishing
+
+Vercel only accepts a deployment whose commit author is a team member, and this history uses GitHub's private address. So `vercel deploy --prod` runs from a temporary worktree whose last commit carries the Vercel account's address; that commit is never pushed.
