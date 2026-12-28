@@ -60,6 +60,7 @@ npx vercel --prod
 - `panel.js` shows `/eklenti/panel` in a frame. Almost everything lives on the site, so most changes need no reinstall.
 - Each saved trade also stores what cannot be found later: the other drawings with their positions, the leverage, the timeframe and the densest liquidation zones. Nothing learns from these yet; that needs a few hundred finished trades.
 - Nothing is saved until the visitor presses the save button. Journals are stored in the `trades` table under a random code that acts as the key: whoever has the code can read and change that journal.
+- The `key` in the manifest is a public key that keeps the extension's id, and so its saved journal code, the same in whatever folder it is unpacked. A store upload needs it removed.
 - After changing the extension, raise the version in the manifest and run `npm run pack:extension` (needs a `tar` that writes zip files, such as the one in Windows).
 
 ## Data sources

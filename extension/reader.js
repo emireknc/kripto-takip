@@ -5,13 +5,36 @@
   const isNumber = (v) => typeof v === "number" && Number.isFinite(v);
   const reactKey = (node) => Object.keys(node).find((k) => /^__react(Container|Fiber)/.test(k));
 
+  /** Where the page's React trees start. Another extension can add a tree of its own, so all are searched. */
+  function roots() {
+    const found = new Set();
+    for (const node of [document, ...document.querySelectorAll("*")]) {
+      // Nodes inside a tree carry a Fiber; only its container starts one.
+      const key = Object.keys(node).find((k) => k.startsWith("__reactContainer"));
+      if (key) found.add(node[key]);
+    }
+    if (!found.size) {
+      const node = [...document.querySelectorAll("*")].find(reactKey);
+      if (node) found.add(node[reactKey(node)]);
+    }
+    return [...found].map((fiber) => {
+      while (fiber.return) fiber = fiber.return;
+      return fiber.stateNode?.current ?? fiber;
+    });
+  }
+
+  let known = [];
   /** Finds the chart data that the page itself passes between its parts. */
   function find() {
-    const host = [document, ...document.querySelectorAll("*")].find(reactKey);
-    if (!host) return {};
-    let root = host[reactKey(host)];
-    while (root.return) root = root.return;
-    const stack = [root.stateNode?.current ?? root];
+    // The full search of the page is only repeated when the last place no longer works.
+    const last = search(known);
+    if (last.cells && last.workspaces) return last;
+    known = roots();
+    return search(known);
+  }
+
+  function search(from) {
+    const stack = from.map((fiber) => fiber.stateNode?.current ?? fiber);
     let cells, workspaces;
     while (stack.length && !(cells && workspaces)) {
       const fiber = stack.pop();
@@ -66,7 +89,7 @@
       since = Date.now();
     }
     if (/\/tv(\/|$)/.test(path)) return { status: "old" };
-    if (!/\/legend\/?$/.test(path)) return { status: "off" };
+    if (!/\/legend(\/(?!about)|$)/.test(path)) return { status: "off" };
     let chart = null;
     try {
       chart = readChart();

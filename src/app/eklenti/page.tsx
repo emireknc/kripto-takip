@@ -18,12 +18,12 @@ const STEPS = [
     <code>edge://extensions</code>.
   </>,
   <>“Geliştirici modu”nu aç.</>,
-  <>“Paketlenmemiş öğe yükle”ye (İngilizcede “Load unpacked”) bas ve ayıkladığın, içinde manifest.json olan klasörü seç.</>,
+  <>“Paketlenmemiş öğe yükle”ye (İngilizcede “Load unpacked”) bas ve ayıkladığın <strong>kripto-takip-eklenti</strong> klasörünü seç. Zip dosyasını seçme, sürükleyip bırakma.</>,
   <>
     <a href="https://www.coinglass.com/legend" target="_blank" rel="noopener" className="text-accent underline">
       CoinGlass Legend
     </a>
-    ’ı aç, açıksa sayfayı yenile. Grafikte Long veya Short pozisyon kutusu çiz; panel sağ altta açılır.
+    ’ı aç, açıksa F5 ile yenile. Sağ altta “Kripto Takip” düğmesi çıkar, kurulum tamamdır. Grafikte Long veya Short pozisyon kutusu çiz; panel sağ altta açılır.
   </>,
 ];
 
@@ -33,7 +33,7 @@ export default function Page() {
       <h1 className="text-lg font-bold">CoinGlass eklentisi</h1>
       <p>
         CoinGlass’ta Long veya Short kutusu çizdiğinde yanında stopa ve likidasyona değme ihtimalini (tahmini), beklenen fiyat
-        aralığını ve o coinin haberlerini gösterir. Bilgisayarda Opera, Chrome ve Edge içindir, telefonda çalışmaz.
+        aralığını ve o coinin haberlerini gösterir. Bilgisayarda Opera, Chrome, Edge ve Brave gibi Chromium tarayıcılar içindir; Firefox’ta, Safari’de ve telefonda çalışmaz.
       </p>
       <p>
         <Link href="/eklenti/demo" className="text-accent underline">
@@ -46,6 +46,25 @@ export default function Page() {
             <li key={i}>{s}</li>
           ))}
         </ol>
+      </Panel>
+      <Panel title="Olmadıysa">
+        <ul className="list-disc space-y-2 p-3 pl-8">
+          <li>
+            <strong>“Manifest dosyası yok” diyorsa:</strong> yanlış klasör seçilmiş. İçini açınca manifest.json’u doğrudan gördüğün
+            klasörü seç.
+          </li>
+          <li>
+            <strong>Düğme çıkmıyorsa:</strong> eklentinin listede açık olduğuna bak, sonra CoinGlass sekmesini F5 ile yenile. Düğme
+            CoinGlass’ın her sayfasında görünür.
+          </li>
+          <li>
+            <strong>Panel boş kalıyorsa:</strong> reklam engelleyiciyi veya VPN’i CoinGlass için kapatıp sayfayı yenile.
+          </li>
+          <li>
+            <strong>Yeni sürüm kurarken:</strong> önce eklentiler sayfasından eskisini kaldır, yoksa iki panel açılır. 1.2.0’dan eski
+            sürümdeki günlüğünü taşımak için kaldırmadan önce paneldeki “Günlüğün tamamını sitede aç” linkini sakla.
+          </li>
+        </ul>
       </Panel>
       <Panel title="Neyi okur, neyi göndermez?">
         <ul className="list-disc space-y-2 p-3 pl-8">
