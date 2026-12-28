@@ -69,7 +69,9 @@
     // On other CoinGlass pages the button shows that the extension is installed.
     const off = state.status === "off";
     // Opens by itself for a position box, unless the visitor closed it.
-    const open = asked || (!closed && !!state.position);
+    // An open panel stays while the chart cannot be read, so typed values survive and the reason is shown.
+    const blind = state.status === "loading" || state.status === "unreadable";
+    const open = asked || (!closed && (!!state.position || (blind && !box.hidden)));
     button.hidden = open;
     box.hidden = !open;
     box.style.height = off ? "auto" : "";

@@ -31,10 +31,11 @@ Only what the repo does not say. Read `README.md` first: it covers the code map,
 - The brother's trades can teach which of *his* trades do well. They do not improve market direction or the touch chances. First summary at 10 results, habits around 50-100, a personal model at a few hundred at the earliest, with no guarantee. He was asked to save every trade he really opens, losers too, and to set his own leverage in the panel (starts at 10x).
 
 ## State
-- Live: https://kripto-takip-sable.vercel.app (`/eklenti` install, `/eklenti/demo`, `/eklenti/gizlilik`). Code: https://github.com/emireknc/kripto-takip, **public**, in sync with `main` at `283cf52`.
+- Live: https://kripto-takip-sable.vercel.app (`/eklenti` install, `/eklenti/demo`, `/eklenti/gizlilik`). Code: https://github.com/emireknc/kripto-takip, **public**, `main` is at `283cf52`; 1.3.1 is on `claude/bold-fermi-14f9k7`, not merged or deployed yet.
 - The hourly database job works: 248 of 280 live-record estimates had settled by 28 December. The user was advised to leave the model alone until about 7 January while this record fills.
 - Extension 1.3.0 is published. The user installed an earlier version for real and it worked. 1.3.0 was run only as code pasted into the real CoinGlass page: panel and button work.
-- **Not tested:** a real install of 1.3.0; Opera; the calculations in 1.3.0 (see the network note); the "unreadable" and old `/tv` messages; the server following a trade the brother saved.
+- 1.3.1 keeps the panel open when the drawing cannot be read for a moment; before, it closed and reloaded. Checked as an unpacked install in Chromium with a stand-in for the CoinGlass page, as were the "unreadable" and old `/tv` messages.
+- **Not tested:** 1.3.1 on the real CoinGlass page (it answers automated browsers with 404); Opera; the calculations since 1.3.0 (see the network note; Binance also refuses the cloud session's location); the server following a trade the brother saved.
 - The brother's own install attempt in Opera failed for an unknown reason. Likely causes, since fixed: wrong inner folder, or being on a CoinGlass page where the button did not show.
 
 ## Traps
@@ -52,7 +53,7 @@ Only what the repo does not say. Read `README.md` first: it covers the code map,
 - CoinGlass closes its old chart (`/tv`) on 31 December 2026; the extension works only on Legend.
 
 ## Open items
-1. **Opera store:** the package, screenshots and texts are ready in `store/` and in `Desktop\kripto-takip-magaza`. The user must open the account and submit; not submitted as far as I know. Opera may object that the panel is our website in a frame. Whether Opera charges a fee is unconfirmed; Edge is free.
+1. **Stores: dropped for now.** On 28 December the user said no store package is needed, because they will not pay the 5 dollar fee. The extension is installed by hand; `store/` still holds 1.3.0. The package, screenshots and texts are ready in `store/` and in `Desktop\kripto-takip-magaza`. The user must open the account and submit; not submitted as far as I know. Opera may object that the panel is our website in a frame. Whether Opera charges a fee is unconfirmed; Edge is free.
 2. **News labels:** measure again on new headlines. I read 100 headlines without seeing the labels: 57 matched, 64 after fixing the word list on those same headlines, so that figure flatters it. "Yükseliş" was the weakest label. If it is still weak, discuss an AI model (free on a home PC, or a paid service).
 3. **Make the site look like CoinGlass:** wanted by the user, to come after the brother has tried the extension. Dense dark tables, market summary on top, coin list with price, funding, open interest, long/short ratio and liquidations. Do not copy their logo or design; Binance data only.
 4. **Learning from the brother's drawings:** the data is stored (line positions, leverage, timeframe, liquidation zones), nothing learns from it yet. First test whether the places he marks hold better than random places; only then search other coins for similar ones.
