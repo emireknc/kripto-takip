@@ -10,6 +10,8 @@ export interface ChartState {
   /** Installed from a store, which updates it by itself. */
   store: boolean;
   code: string;
+  /** The small card beside the pointer, or everything. Versions before 1.4.0 only had the latter. */
+  view: "mini" | "full";
   status: "ok" | "loading" | "unreadable" | "old";
   exchange: string;
   symbol: string;
@@ -36,6 +38,7 @@ export function parseState(raw: unknown): ChartState | null {
     version: text(s.version),
     store: s.store === true,
     code: s.code,
+    view: s.view === "mini" ? "mini" : "full",
     status,
     exchange: text(s.exchange),
     symbol: text(s.symbol),

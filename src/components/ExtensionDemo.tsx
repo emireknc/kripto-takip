@@ -15,7 +15,7 @@ const ENTRY = 96;
 const TARGET = 56;
 const STOP = 136;
 
-const TITLES = ["Kutunu çiz", "Panel riskini gösterir", "Onayla", "Site takip eder", "Zamanla seni tanır"];
+const TITLES = ["Kutunu çiz", "Kart riskini gösterir", "Onayla", "Site takip eder", "Zamanla seni tanır"];
 
 function DemoChart({ step }: { step: number }) {
   const candles = step >= 3 ? [...CANDLES, ...LATER] : CANDLES;
@@ -115,28 +115,28 @@ const TEXT: ReactNode[] = [
     kendisi okur. Bir şey yazmana gerek yok.
   </p>,
   <div key="1" className="space-y-2">
-    <p>Kutunun yanında panel açılır. Örneğin:</p>
+    <p>İmlecin yanında küçük bir kart açılır. Örneğin:</p>
     <Box>
       <p className="flex justify-between">
-        <span className="text-muted">16 saat içinde stopa değme</span> <strong>%37</strong>
+        <span className="text-muted">1 saatte stopa değme</span> <strong>%35</strong>
       </p>
       <p className="flex justify-between">
-        <span className="text-muted">2 gün içinde stopa değme</span> <strong>%63</strong>
+        <span className="text-muted">2 saatte stopa değme</span> <strong>%50</strong>
       </p>
       <p className="flex justify-between">
-        <span className="text-muted">2 gün içinde likidasyona değme</span> <strong>%11</strong>
+        <span className="text-muted">4 saatte stopa değme</span> <strong>%64</strong>
       </p>
       <p className="mt-2 text-warn">Stop yakın: yön doğru olsa bile stop çalışabilir.</p>
     </Box>
     <p>
-      Altında en yoğun likidasyon bölgeleri, coinin haberleri ve destek ya da dirençte duran diğer coinler var. Long ya da short
+      “Tüm paneli aç”a basarsan en yoğun likidasyon bölgeleri, coinin haberleri ve destek ya da dirençte duran diğer coinler var. Long ya da short
       işareti de çıkar ama yazı turadan pek farklı değil; son karar senin.
     </p>
   </div>,
   <div key="2" className="space-y-2">
-    <p>İşlemi gerçekten açtıysan “Günlüğe ekle”ye bas. Basmadığın hiçbir çizim kaydedilmez, yanlış çizersen silip yeniden çiz.</p>
+    <p>İşlemi gerçekten açtıysan karttaki “Günlüğe ekle”ye bas, bitti. Fiyatları elle yazmazsın. Basmadığın hiçbir çizim kaydedilmez, yanlış çizersen silip yeniden çiz.</p>
     <Box>
-      <span className="block rounded bg-accent/20 p-2 text-center font-semibold text-accent">✓ Günlükte</span>
+      <span className="block rounded bg-accent/20 p-2 text-center font-semibold text-accent">✓ Günlüğe eklendi</span>
       <p className="mt-2 text-muted">
         Kaydedilen: giriş, hedef, stop, kaldıraç, diğer çizgilerin yeri, o anki likidasyon bölgeleri ve haber havası.
       </p>
@@ -154,7 +154,7 @@ const TEXT: ReactNode[] = [
       </p>
       <p className="text-muted">Örnek sonuç. Gerçekte stop da olabilir.</p>
     </Box>
-    <p>Erken çıkarsan “Kapattım”a bas. Site senin yerine işlem açmaz, kapatmaz.</p>
+    <p>Erken çıkarsan “Kapattım”a basıp çıkış fiyatını yaz. Site senin yerine işlem açmaz, kapatmaz.</p>
   </div>,
   <Learning key="4" />,
 ];

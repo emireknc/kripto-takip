@@ -15,7 +15,7 @@ export default function Page() {
             Bunları yandaki panelde hesap yapmak için kullanır.
           </li>
           <li>
-            <strong>Ne saklar?</strong> “Günlüğe ekle”ye basarsan o işlemi: coin, yön, giriş, hedef, stop, kaldıraç, saat, zaman dilimi,
+            <strong>Ne saklar?</strong> “Günlüğe ekle”ye basarsan o işlemi: coin, yön, giriş, hedef, stop, yazdığın çıkış fiyatı, kaldıraç, tahmini likidasyon fiyatı, saat, zaman dilimi,
             diğer çizimlerin türü ve yeri, o anki yön puanı, haber havası ve likidasyon bölgeleri. Rastgele bir kodla sunucumuza
             yazılır. Adın, e-postan veya hesabın bu kayda eklenmez.
           </li>

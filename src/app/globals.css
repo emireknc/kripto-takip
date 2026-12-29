@@ -93,3 +93,8 @@ body {
     cursor: default;
   }
 }
+
+/* The extension's small card has no room for the footer. */
+body:has([data-mini]) > footer {
+  display: none;
+}

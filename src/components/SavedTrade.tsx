@@ -17,7 +17,7 @@ function showInJournal(id: string) {
 }
 
 /** Says what happened to the trade that was just written down; follows it until it is removed. */
-export function SavedTrade({ id }: { id: string }) {
+export function SavedTrade({ id, onShow = showInJournal }: { id: string; onShow?: (id: string) => void }) {
   const trade = useStore(journal).find((t) => t.id === id);
   const code = useStore(journalCode);
   const stored = useStore(onServer).has(id);
@@ -26,7 +26,7 @@ export function SavedTrade({ id }: { id: string }) {
   const state = isDone(trade)
     ? "Bu işlem sonuçlandı."
     : trade.status === "open"
-      ? `${price(trade.entry, trade.decimals)} girişinden açık. Site hedefi ve stopu izliyor.`
+      ? `${price(trade.entry, trade.decimals)} girişinden açık. Site hedefi ve ${trade.liquidation ? "tahmini likidasyonu izliyor, çünkü likidasyon stoptan önce geliyor" : "stopu izliyor"}.`
       : `Giriş bekleniyor: fiyat ${price(trade.entry, trade.decimals)} olunca işlem başlamış sayılır.`;
   const place = !code
     ? "Bu tarayıcıya kaydedildi."
@@ -45,7 +45,7 @@ export function SavedTrade({ id }: { id: string }) {
         <p className={`mt-1 text-xs ${code && !stored && failed ? "text-warn" : "text-muted"}`}>{place}</p>
       </div>
       <div className="-mb-1 -ml-2.5 mt-1 flex">
-        <button onClick={() => showInJournal(id)} className="chip text-accent">
+        <button onClick={() => onShow(id)} className="chip text-accent">
           Günlükte göster
         </button>
         {!isDone(trade) && (

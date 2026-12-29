@@ -22,6 +22,11 @@ describe("messages from the extension", () => {
     expect(parseState({ ...message, code: "x" })).toBeNull();
     expect(parseState({ ...message, type: "other" })).toBeNull();
   });
+  it("shows everything unless the card is asked for", () => {
+    expect(parseState(message)?.view).toBe("full");
+    expect(parseState({ ...message, view: "mini" })?.view).toBe("mini");
+    expect(parseState({ ...message, view: "<b>" })?.view).toBe("full");
+  });
   it("finds the pair on Binance", () => {
     const btc: Coin = { id: "BTCUSDT", base: "BTC", market: "futures", decimals: 1 };
     const byId = new Map([[btc.id, btc]]);

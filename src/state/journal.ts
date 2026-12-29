@@ -98,6 +98,8 @@ export interface Position {
   tools?: string[];
   lines?: Line[];
   leverage?: number;
+  /** Only when it comes before the stop. */
+  liquidation?: number;
   tf?: AnalysisTimeframe;
   /** The visitor is already in at `entry`; otherwise the price has to reach it first. */
   entered?: boolean;
@@ -118,7 +120,7 @@ function densestZones(coin: Coin, tf: AnalysisTimeframe): Context["zones"] {
 
 /** Writes a position down. Returns a message when it cannot. */
 export function addPosition(coin: Coin, position: Position): Trade | string {
-  const { side, entry, target, stop, tools, lines, leverage, tf = "15m", entered } = position;
+  const { side, entry, target, stop, tools, lines, leverage, liquidation, tf = "15m", entered } = position;
   const wrong = problem(side, entry, target, stop);
   if (wrong) return wrong;
   if (isFollowed(journal.get(), { coinId: coin.id, side, entry, target, stop })) return "Bu işlem zaten günlükte ve izleniyor.";
@@ -127,7 +129,7 @@ export function addPosition(coin: Coin, position: Position): Trade | string {
   const items = news.get().data?.items;
   const about = items && summarizeDay(items, now, [coin.base]).coins[0];
   const last = getTicker(coin.id)?.price;
-  const over = entered && last !== undefined ? alreadyOver(side, target, stop, last) : null;
+  const over = entered && last !== undefined ? alreadyOver(side, target, stop, last, liquidation) : null;
   if (over) return `Günlüğe eklenmedi. ${over}`;
   // At the market counts as in, too.
   const inNow = entered || (last !== undefined && Math.abs(last / entry - 1) < 0.001);
@@ -141,6 +143,7 @@ export function addPosition(coin: Coin, position: Position): Trade | string {
     entry,
     target,
     stop,
+    ...(liquidation && { liquidation: +liquidation.toFixed(coin.decimals) }),
     added: now,
     score: score?.total ?? null,
     direction: score?.direction ?? null,
@@ -162,13 +165,10 @@ export function removeTrade(id: string) {
   void sync();
 }
 
-export function closeTrade(id: string) {
-  journal.set((p) =>
-    p.map((t) => {
-      const last = getTicker(t.coinId)?.price;
-      return t.id === id && t.status === "open" && last ? { ...t, status: "manual", closed: serverNow(), exit: last } : t;
-    }),
-  );
+/** Ends a trade at the price the visitor really got, or corrects how one ended. */
+export function closeTrade(id: string, exit: number) {
+  const now = serverNow();
+  journal.set((p) => p.map((t) => (t.id === id ? { ...t, status: "manual", closed: t.closed ?? now, exit, edited: now } : t)));
   void sync();
 }
 
@@ -192,7 +192,7 @@ async function check() {
         void sync();
         const r = resultR(next) ?? 0;
         void notify(
-          `${t.base} ${t.side} ${next.status === "target" ? "hedefe ulaştı" : "stop oldu"}`,
+          `${t.base} ${t.side} ${next.status === "target" ? "hedefe ulaştı" : next.status === "liquidated" ? "likide oldu (tahmini)" : "stop oldu"}`,
           `${price(next.exit!, t.decimals)}, sonuç ${r > 0 ? "+" : ""}${r.toFixed(2)}R`,
         );
       }

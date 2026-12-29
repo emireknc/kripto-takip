@@ -59,15 +59,19 @@ export interface Trade {
   entry: number;
   target: number;
   stop: number;
+  /** Estimated liquidation price; set only when the price gets there before the stop. */
+  liquidation?: number;
   added: number;
   /** What the site said when the trade was added; null when unknown. */
   score: number | null;
   direction: Direction | null;
   news: Sentiment | null;
-  status: "waiting" | "open" | "target" | "stop" | "manual";
+  status: "waiting" | "open" | "target" | "stop" | "liquidated" | "manual";
   filled?: number;
   closed?: number;
   exit?: number;
+  /** When the visitor typed the exit price. It outranks what the site worked out itself. */
+  edited?: number;
   /** Kinds of other drawings on the CoinGlass chart when the trade was added. */
   tools?: string[];
   /** Dropped from the browser once the server has it. */
@@ -89,6 +93,7 @@ export const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /** The further version of the same trade; `a` when they are equal. */
 export function newer(a: Trade, b: Trade): Trade {
+  if ((a.edited ?? 0) !== (b.edited ?? 0)) return (b.edited ?? 0) > (a.edited ?? 0) ? b : a;
   if (isDone(a) !== isDone(b)) return isDone(a) ? a : b;
   if (isDone(a)) return (b.closed ?? Infinity) < (a.closed ?? Infinity) ? b : a;
   return b.checked > a.checked ? b : a;
@@ -117,16 +122,19 @@ export function parseTrade(raw: unknown): Trade | null {
     (t.score === null || number(t.score)) &&
     [null, "long", "short", "neutral"].includes(t.direction) &&
     [null, "up", "down", "neutral"].includes(t.news) &&
-    ["waiting", "open", "target", "stop", "manual"].includes(t.status) &&
-    [t.filled, t.closed, t.exit].every(maybe) &&
+    ["waiting", "open", "target", "stop", "liquidated", "manual"].includes(t.status) &&
+    [t.filled, t.closed, t.edited].every(maybe) &&
+    [t.exit, t.liquidation].every((v) => v === undefined || (number(v) && v > 0)) &&
     (t.tools === undefined || (Array.isArray(t.tools) && t.tools.length <= 20 && t.tools.every((x) => /^\w{1,40}$/.test(x))));
   if (!ok) return null;
   const { id, coinId, base, market, decimals, side, entry, target, stop, added, score, direction, news } = t;
-  const { status, filled, closed, exit, checked, tools } = t;
+  const { status, filled, closed, exit, checked, tools, liquidation, edited } = t;
   const context = parseContext(t.context);
   return {
     ...{ id, coinId, base, market, decimals, side, entry, target, stop, added, score, direction, news },
     ...{ status, filled, closed, exit, checked, tools },
+    ...(liquidation !== undefined && { liquidation }),
+    ...(edited !== undefined && { edited }),
     ...(context && { context }),
   };
 }
@@ -143,14 +151,25 @@ export function problem(side: Side, entry: number, target: number, stop: number)
  * Why a position cannot count as open now, in Turkish; null when it can. With the
  * price already past the target or the stop it would end at once, with a false result.
  */
-export function alreadyOver(side: Side, target: number, stop: number, last: number): string | null {
+export function alreadyOver(side: Side, target: number, stop: number, last: number, liquidation?: number): string | null {
   const dir = side === "long" ? 1 : -1;
   if (dir * (last - target) >= 0) return "Fiyat hedefi zaten geçmiş, bu işlem açık sayılamaz. Fiyatları kontrol et.";
+  if (liquidation !== undefined && dir * (last - liquidation) <= 0)
+    return "Fiyat tahmini likidasyonu zaten geçmiş, bu işlem açık sayılamaz. Fiyatları ve kaldıracı kontrol et.";
   if (dir * (last - stop) <= 0) return "Fiyat stopu zaten geçmiş, bu işlem açık sayılamaz. Fiyatları kontrol et.";
   return null;
 }
 
-/** Follows the price candle by candle. When one candle touches both, the stop counts. */
+/** Why a typed exit price cannot be right, in Turkish; null when it can. */
+export function wrongExit(entry: number, exit: number): string | null {
+  if (!(exit > 0)) return "Çıkış fiyatını yaz.";
+  return exit > entry * 2 || exit < entry / 2 ? "Bu fiyat girişten çok uzak, kontrol et." : null;
+}
+
+/** Where the position ends at a loss: the stop, or the liquidation when that comes first. */
+const lossAt = (t: Trade) => t.liquidation ?? t.stop;
+
+/** Follows the price candle by candle. When one candle touches both, the loss counts. */
 export function advance(trade: Trade, candles: Candle[]): Trade {
   let t = trade;
   const dir = t.side === "long" ? 1 : -1;
@@ -163,7 +182,8 @@ export function advance(trade: Trade, candles: Candle[]): Trade {
       if (c.low > t.entry || c.high < t.entry) continue;
       t = { ...t, status: "open", filled: c.time };
     }
-    if (dir > 0 ? c.low <= t.stop : c.high >= t.stop) t = { ...t, status: "stop", closed: c.closeTime, exit: t.stop };
+    if (dir > 0 ? c.low <= lossAt(t) : c.high >= lossAt(t))
+      t = { ...t, status: t.liquidation ? "liquidated" : "stop", closed: c.closeTime, exit: lossAt(t) };
     // In the candle of the entry the target may have come first, so it is not counted.
     else if (!fresh && (dir > 0 ? c.high >= t.target : c.low <= t.target))
       t = { ...t, status: "target", closed: c.closeTime, exit: t.target };
@@ -175,7 +195,7 @@ export function advance(trade: Trade, candles: Candle[]): Trade {
 export function resultR(t: Trade, exit = t.exit): number | null {
   if (exit === undefined) return null;
   const dir = t.side === "long" ? 1 : -1;
-  return (dir * (exit - t.entry) - TAKER_FEE * (t.entry + exit)) / Math.abs(t.entry - t.stop);
+  return (dir * (exit - t.entry) - TAKER_FEE * (t.entry + exit)) / Math.abs(t.entry - lossAt(t));
 }
 
 export interface Group {

@@ -95,32 +95,82 @@ function TouchChances(props: { coin: Coin; side: Side; stop: number | null; liqu
   );
 }
 
+/** The chance that the price goes this far against each side; a small table for the card. */
+function BoxChances({ coin, side, distance }: { coin: Coin; side: Side; distance: number }) {
+  const { data, error } = useLearned([coin], HOLD.tf)[coin.id];
+  if (!data)
+    return (
+      <p className={error ? "text-warn" : "text-muted"}>
+        {error ? "Değme ihtimali hesaplanamadı, yeniden deneniyor." : data === null ? "Bu coinin geçmişi çok kısa." : "İhtimal hesaplanıyor…"}
+      </p>
+    );
+  const chances = data.hold.map((r) => ({ ...r, chance: touchChance(r.adverse[side], distance) }));
+  const near = chances.find((r) => r.chance >= 0.5);
+  return (
+    <>
+      <table className="w-full">
+        <thead className="text-xs text-muted">
+          <tr>
+            <th className="py-0.5 text-left font-normal">Stopa değme, tahmini</th>
+            {data.hold.map((r) => (
+              <th key={r.hours} className="whitespace-nowrap text-right font-normal">
+                {r.hours} saat
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {([side, side === "long" ? "short" : "long"] as const).map((s) => (
+            <tr key={s} className={s === side ? "font-semibold" : "text-muted"}>
+              <td className="py-0.5">
+                {s === "long" ? "Long" : "Short"}
+                {s === side ? "" : " olsaydı"}
+              </td>
+              {data.hold.map((r) => (
+                <td key={r.hours} className="num text-right">
+                  {chance(touchChance(r.adverse[s], distance)).replace("%1’den az", "<%1").replace("%99’dan fazla", ">%99")}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {near && <p className="text-warn">Stop yakın: {near.hours} saatte değme ihtimali yarı yarıya ya da fazla.</p>}
+    </>
+  );
+}
+
 /** Typed once, kept for every coin. */
 const amounts = createPersistentStore("risk.v1", { leverage: "10", margin: "100" }, (raw) => {
   const r = raw as { leverage?: unknown; margin?: unknown } | null;
   return { leverage: String(r?.leverage ?? "10"), margin: String(r?.margin ?? "100") };
 });
 
-/** `drawn` is a position box from the CoinGlass chart; it fills in the prices whenever it changes. */
+/** `drawn` is a position box from the CoinGlass chart; it fills in the prices whenever it changes.
+ * With `onFull` only a small card is shown, with a way to the full panel. */
 export function RiskPanel({
   coin,
   tf,
   current,
   drawn,
+  onFull,
 }: {
   coin: Coin;
   tf: AnalysisTimeframe;
   current: number | undefined;
   drawn?: (Position & { decimals: number }) | null;
+  onFull?: () => void;
 }) {
   const [side, setSide] = useState<Side>("long");
   const [entry, setEntry] = useState("");
   const { leverage, margin } = useStore(amounts);
   const [stop, setStop] = useState("");
   const [target, setTarget] = useState("");
-  const [seen, setSeen] = useState<typeof drawn>(null);
-  if (drawn && drawn !== seen) {
-    setSeen(drawn);
+  // By value: the same box can arrive again, and must not undo what was typed since.
+  const [seen, setSeen] = useState<string | null>(null);
+  const box = drawn && [drawn.side, drawn.entry, drawn.target, drawn.stop].join("|");
+  if (drawn && box && box !== seen) {
+    setSeen(box);
     setSide(drawn.side);
     setEntry(drawn.entry.toFixed(drawn.decimals));
     setTarget(drawn.target.toFixed(drawn.decimals));
@@ -148,9 +198,12 @@ export function RiskPanel({
   const save = () => {
     const missing = [!(entryPrice > 0) && "giriş", !(+target > 0) && "hedef", !(+stop > 0) && "stop"].filter(Boolean);
     const position = { side, entry: entryPrice, target: +target, stop: +stop, tools: drawn?.tools, lines: drawn?.lines };
+    const liquidation = result?.stopBeyondLiquidation ? result.liquidation : undefined;
     const added = missing.length
       ? `Günlüğe eklenmedi. Eksik fiyat: ${missing.join(", ")}.`
-      : addPosition(coin, { ...position, leverage: +leverage || undefined, tf, entered: true });
+      : !result || result.impossible
+        ? "Günlüğe eklenmedi. Önce kaldıraç, teminat ve bakım teminatı oranını düzelt."
+        : addPosition(coin, { ...position, leverage: +leverage, liquidation, tf, entered: true });
     setSaved(typeof added === "string" ? { key, id: null, error: added } : { key, id: added.id, error: null });
   };
 
@@ -163,6 +216,46 @@ export function RiskPanel({
         : result.stopBeyondLiquidation
           ? "Stop, likidasyon fiyatının ötesinde. Stop çalışmadan pozisyon likide olur ve teminatın tamamı gider."
           : null;
+
+  const distance = Math.abs(+stop / entryPrice - 1);
+  if (onFull)
+    return (
+      <div className="space-y-2 text-sm">
+        <p className="num flex flex-wrap gap-x-3">
+          <span className={side === "long" ? "font-semibold text-up" : "font-semibold text-down"}>
+            {coin.base} {side === "long" ? "Long" : "Short"} {price(entryPrice, coin.decimals)}
+          </span>
+          <span className="text-muted">Stop %{(distance * 100).toFixed(2)}</span>
+          <span className="text-muted">Hedef %{(Math.abs(+target / entryPrice - 1) * 100).toFixed(2)}</span>
+        </p>
+        {result && !result.impossible && !result.stopOnWrongSide && !result.stopBeyondLiquidation && (
+          <>
+            <BoxChances coin={coin} side={side} distance={distance} />
+            <p className="num text-muted">
+              Stopta kayıp: <strong className="text-down">-{money(result.stopLoss!)}</strong> ({leverage}x, ${margin} teminat)
+            </p>
+          </>
+        )}
+        {warning && <p className="rounded bg-warn/15 p-2 text-warn">{warning}</p>}
+        {kept && done && saved?.id ? (
+          <SavedTrade id={saved.id} onShow={onFull} />
+        ) : (
+          <>
+            <button onClick={save} className="btn w-full bg-accent/20 text-accent transition active:scale-[0.98]">
+              Günlüğe ekle
+            </button>
+            {saved?.key === key && saved.error && (
+              <p role="alert" className="rounded bg-warn/15 p-2 text-warn">
+                {saved.error}
+              </p>
+            )}
+          </>
+        )}
+        <button onClick={onFull} className="chip -ml-2.5 text-accent">
+          Kaldıracı değiştir, tüm paneli aç
+        </button>
+      </div>
+    );
 
   return (
     <Panel

@@ -23,7 +23,7 @@ const STEPS = [
     <a href="https://www.coinglass.com/legend" target="_blank" rel="noopener" className="text-accent underline">
       CoinGlass Legend
     </a>
-    ’ı aç, açıksa F5 ile yenile. Sağ altta “Kripto Takip” düğmesi çıkar, kurulum tamamdır. Grafikte Long veya Short pozisyon kutusu çiz; panel sağ altta açılır.
+    ’ı aç, açıksa F5 ile yenile. Sağ altta “Kripto Takip” düğmesi çıkar, kurulum tamamdır. Soldaki araçlardan Long Position’ı seç, grafikte bir yere tıkla; imlecin yanında küçük bir kart açılır.
   </>,
 ];
 
@@ -32,8 +32,8 @@ export default function Page() {
     <div className="mx-auto max-w-3xl space-y-3">
       <h1 className="text-lg font-bold">CoinGlass eklentisi</h1>
       <p>
-        CoinGlass’ta Long veya Short kutusu çizdiğinde yanında stopa ve likidasyona değme ihtimalini (tahmini), beklenen fiyat
-        aralığını ve o coinin haberlerini gösterir. Bilgisayarda Opera, Chrome, Edge ve Brave gibi Chromium tarayıcılar içindir; Firefox’ta, Safari’de ve telefonda çalışmaz.
+        CoinGlass’ta Long veya Short kutusu çizdiğinde imlecin yanında küçük bir kart açar: 1, 2 ve 4 saatte stopa değme ihtimali
+        (tahmini) ve tek tıkla “Günlüğe ekle”. Likidasyon bölgeleri, haberler ve günlük büyük panelde durur. Bilgisayarda Opera, Chrome, Edge ve Brave gibi Chromium tarayıcılar içindir; Firefox’ta, Safari’de ve telefonda çalışmaz.
       </p>
       <p>
         <Link href="/eklenti/demo" className="text-accent underline">
@@ -65,8 +65,9 @@ export default function Page() {
             Fiyatlar Binance’ten geldiği için o ağda hesap yapılamaz.
           </li>
           <li>
-            <strong>Yeni sürüm kurarken:</strong> önce eklentiler sayfasından eskisini kaldır, yoksa iki panel açılır. 1.2.0’dan eski
-            sürümdeki günlüğünü taşımak için kaldırmadan önce paneldeki “Günlüğün tamamını sitede aç” linkini sakla.
+            <strong>Yeni sürüm kurarken:</strong> eskisini kaldırma, kaldırırsan günlüğünün kodu silinir. Yeni zip’in içindekileri eski
+            klasörün üzerine kopyala, eklentiler sayfasında Kripto Takip’in yenile (↻) düğmesine bas, sonra CoinGlass’ı F5 ile yenile.
+            Garanti olsun dersen önce büyük paneldeki “Günlüğün tamamını sitede aç” linkini sakla.
           </li>
         </ul>
       </Panel>
@@ -74,7 +75,7 @@ export default function Page() {
         <ul className="list-disc space-y-2 p-3 pl-8">
           <li>Yalnızca CoinGlass’ta çalışır. Grafikteki coini, zaman dilimini ve kendi çizimlerini okur.</li>
           <li>
-            “Günlüğe ekle”ye basmadan işlem kaydedilmez. Bastığında coin, zaman dilimi, giriş, hedef, stop, kaldıraç, saat,
+            “Günlüğe ekle”ye basmadan işlem kaydedilmez. Bastığında coin, zaman dilimi, giriş, hedef, stop, yazdığın çıkış fiyatı, kaldıraç, tahmini likidasyon fiyatı, saat,
             grafikteki diğer çizimlerin türü ve yeri, sitenin o anki yön puanı, haber havası ve likidasyon bölgeleri rastgele bir kodla sunucumuza yazılır. Aynı günlüğe elle eklediğin
             işlemler de oraya gider.
           </li>
@@ -84,7 +85,7 @@ export default function Page() {
               Gizlilik bildiriminin tamamı
             </Link>
           </li>
-          <li>Paneli ✕ ile kapatınca hiçbir şey çalışmaz. “Kripto Takip” düğmesine basana kadar kapalı kalır.</li>
+          <li>✕ ile kapatınca hiçbir şey çalışmaz. Yeniden kutu çizene, bir kutuya tıklayana ya da “Kripto Takip” düğmesine basana kadar kapalı kalır.</li>
         </ul>
       </Panel>
       <Panel title="Bilmen gerekenler">

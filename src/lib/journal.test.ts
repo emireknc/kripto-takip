@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advance, alreadyOver, isFollowed, lessons, newer, parseTrade, problem, resultR, type Trade } from "./journal";
+import { advance, alreadyOver, isFollowed, lessons, newer, parseTrade, problem, resultR, wrongExit, type Trade } from "./journal";
 import type { Candle } from "./types";
 
 const M = 60_000;
@@ -119,5 +119,46 @@ describe("alreadyOver", () => {
     expect(alreadyOver("long", 110, 95, 94)).toContain("stopu");
     expect(alreadyOver("short", 90, 105, 89)).toContain("hedefi");
     expect(alreadyOver("short", 90, 105, 106)).toContain("stopu");
+  });
+});
+
+describe("liquidation before the stop", () => {
+  const long = trade({ status: "open", stop: 85, liquidation: 90.5 });
+  it("ends the trade there, also when the price recovers to the target", () => {
+    const t = advance(long, [candle(0, 88, 101), candle(1, 100, 111)]);
+    expect(t).toMatchObject({ status: "liquidated", exit: 90.5 });
+    expect(resultR(t)).toBeCloseTo(-1 - (0.0005 * 190.5) / 9.5);
+  });
+  it("mirrors shorts", () => {
+    const short = trade({ side: "short", status: "open", target: 90, stop: 115, liquidation: 109.5 });
+    expect(advance(short, [candle(0, 99, 109)]).status).toBe("open");
+    expect(advance(short, [candle(0, 99, 110)]).status).toBe("liquidated");
+  });
+  it("is refused when the price is already past it", () => {
+    expect(alreadyOver("long", 110, 85, 90, 90.5)).toContain("likidasyonu");
+    expect(alreadyOver("long", 110, 85, 91, 90.5)).toBeNull();
+  });
+});
+
+describe("a typed exit price", () => {
+  const auto = trade({ status: "stop", closed: 1000, exit: 95 });
+  const typed = trade({ status: "manual", closed: 1000, exit: 104, edited: 5000 });
+  it("outranks the site's own result, and the last correction wins", () => {
+    expect(newer(auto, typed)).toBe(typed);
+    expect(newer(typed, auto)).toBe(typed);
+    const again = { ...typed, exit: 103, edited: 6000 };
+    expect(newer(typed, again)).toBe(again);
+  });
+  it("survives the trip to the server", () => {
+    const id = "0b7f1c52-4a5e-4c1d-9a43-0d7a54a0c1aa";
+    const t = { ...typed, id, liquidation: 90.5 };
+    expect(parseTrade(t)).toEqual(t);
+    expect(parseTrade({ ...t, liquidation: -1 })).toBeNull();
+    expect(parseTrade({ ...t, exit: 0 })).toBeNull();
+  });
+  it("must be near the entry", () => {
+    expect(wrongExit(100, 104)).toBeNull();
+    expect(wrongExit(100, 0)).not.toBeNull();
+    expect(wrongExit(100, 1040)).not.toBeNull();
   });
 });

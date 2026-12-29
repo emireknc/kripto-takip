@@ -49,15 +49,32 @@
     return { cells, workspaces };
   }
 
-  /** null when the page is not built the way this extension knows. */
-  function readChart() {
+  /** Where a box is on the screen; null when that cannot be told, which only costs a nicer place for the card. */
+  function areaOf(layer, box) {
+    try {
+      const dots = layer.handlesOf(box, layer.geometry(box));
+      const { x, y } = layer.chart.root.getBoundingClientRect();
+      const [xs, ys] = [dots.map((d) => x + d.x), dots.map((d) => y + d.y)];
+      const area = { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+      return Object.values(area).every(isNumber) ? area : null;
+    } catch {
+      return null;
+    }
+  }
+  const inside = (a, p) => !!a && p.x >= a.left && p.x <= a.right && p.y >= a.top && p.y <= a.bottom;
+
+  /** null when the page is not built the way this extension knows. `click` is a point on the screen. */
+  function readChart(click) {
     const { cells, workspaces } = find();
     const workspace = workspaces?.workspaces[workspaces.activeId];
     const chart = workspace?.charts?.find((c) => c.id === workspace.activeChart) ?? workspace?.charts?.[0];
     const layer = cells?.get(chart?.id)?.drawings;
     if (!chart?.instrument?.symbol || !Array.isArray(layer?.drawings)) return null;
     const positions = layer.drawings.filter((d) => SIDES[d.type]);
-    const box = positions.find((d) => d.id === layer.selectedId) ?? positions.at(-1);
+    // CoinGlass itself only reacts to a box's lines and dots; a click inside the box counts here too.
+    const selected =
+      positions.find((d) => d.id === layer.selectedId) ?? (click && positions.findLast((d) => inside(areaOf(layer, d), click)));
+    const box = selected ?? positions.at(-1);
     const prices = box?.points?.map((p) => p.price);
     if (box && !(prices?.length === 3 && prices.every(isNumber))) return null;
     return {
@@ -66,9 +83,9 @@
       symbol: String(chart.instrument.symbol),
       base: String(chart.instrument.baseAsset),
       interval: String(chart.interval),
-      position: box
-        ? { id: String(box.id), side: SIDES[box.type], entry: prices[0], target: prices[1], stop: prices[2] }
-        : null,
+      position: box ? { id: String(box.id), side: SIDES[box.type], entry: prices[0], target: prices[1], stop: prices[2] } : null,
+      // Only after a click: the box it was on.
+      hit: click && selected ? { area: areaOf(layer, selected) } : null,
       tools: [...new Set(layer.drawings.map((d) => String(d.type)).filter((t) => !SIDES[t]))].slice(0, 20),
       lines: layer.drawings
         .filter((d) => !SIDES[d.type] && Array.isArray(d.points))
@@ -83,7 +100,7 @@
   /** When the chart was last readable, or when this page was opened. */
   let since = Date.now();
   let path = "";
-  function read() {
+  function read(click) {
     if (location.pathname !== path) {
       path = location.pathname;
       since = Date.now();
@@ -92,7 +109,7 @@
     if (!/\/legend(\/(?!about)|$)/.test(path)) return { status: "off" };
     let chart = null;
     try {
-      chart = readChart();
+      chart = readChart(click);
     } catch {
       // Reported below when it lasts.
     }
@@ -100,7 +117,23 @@
     return chart ?? { status: Date.now() - since > 20_000 ? "unreadable" : "loading" };
   }
 
-  setInterval(() => {
-    if (!document.hidden) window.postMessage({ source: "kripto-takip", state: read() }, location.origin);
-  }, 1000);
+  function post(click) {
+    const { hit = null, ...state } = read(click);
+    window.postMessage({ source: "kripto-takip", clicked: !!click, hit, state }, location.origin);
+  }
+  setInterval(() => !document.hidden && post(), 1000);
+  // Right after a click or drag on the chart, once the page has handled it itself.
+  let down = null;
+  window.addEventListener("pointerdown", (e) => (down = { x: e.clientX, y: e.clientY }), true);
+  window.addEventListener(
+    "pointerup",
+    (e) => {
+      if (!(e.target instanceof HTMLCanvasElement)) return;
+      const moved = !down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5;
+      // Dragging the chart from inside a box is not a click on that box.
+      const click = moved ? { x: NaN, y: NaN } : { x: e.clientX, y: e.clientY };
+      setTimeout(() => post(click), 80);
+    },
+    true,
+  );
 })();

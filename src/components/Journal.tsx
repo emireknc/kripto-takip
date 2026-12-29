@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { dateTime, price } from "@/lib/format";
-import { ENOUGH, isDone, lessons, resultR, UUID, type Trade } from "@/lib/journal";
+import { ENOUGH, isDone, lessons, resultR, UUID, wrongExit, type Trade } from "@/lib/journal";
 import { useStore } from "@/lib/store";
 import type { Coin } from "@/lib/types";
 import { closeTrade, connectJournal, journal, journalCode, removeTrade, syncFailed } from "@/state/journal";
@@ -15,13 +15,63 @@ const STATUS: Record<Trade["status"], [string, string]> = {
   open: ["Açık", "text-accent"],
   target: ["Hedef", "text-up"],
   stop: ["Stop", "text-down"],
+  liquidated: ["Likide oldu (tahmini)", "text-down"],
   manual: ["Elle kapandı", "text-ink"],
 };
 
 const showR = (r: number) => `${r > 0 ? "+" : ""}${r.toFixed(2)}R`;
 
+/** Asks for the price the position was really closed at. */
+function ExitForm({ trade: t, now, onDone }: { trade: Trade; now?: number; onDone: () => void }) {
+  const [exit, setExit] = useState(() => (t.exit ?? now)?.toFixed(t.decimals) ?? "");
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <form
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        const wrong = wrongExit(t.entry, +exit);
+        setError(wrong);
+        if (wrong) return;
+        closeTrade(t.id, +exit);
+        onDone();
+      }}
+      className="my-1 rounded border border-line p-2"
+    >
+      <label className="block">
+        <span className="text-xs text-muted">Gerçekte kaçtan çıktın?</span>
+        <input
+          type="number"
+          inputMode="decimal"
+          min="0"
+          step="any"
+          autoFocus
+          value={exit}
+          onChange={(e) => {
+            setExit(e.target.value);
+            setError(null);
+          }}
+          className="field num mt-0.5 text-base sm:text-sm"
+        />
+      </label>
+      {error && (
+        <p role="alert" className="mt-1 text-warn">
+          {error}
+        </p>
+      )}
+      <div className="-ml-2.5 mt-1 flex">
+        <button className="chip text-accent">Kaydet</button>
+        <button type="button" onClick={onDone} className="chip">
+          Vazgeç
+        </button>
+      </div>
+    </form>
+  );
+}
+
 function TradeRow({ trade: t }: { trade: Trade }) {
   const now = useTicker(t.coinId)?.price;
+  const [asking, setAsking] = useState(false);
   const r = isDone(t) ? resultR(t) : t.status === "open" && now ? resultR(t, now) : null;
   return (
     <li id={tradeRow(t.id)} className="border-t border-line px-3 py-2 text-sm">
@@ -36,9 +86,9 @@ function TradeRow({ trade: t }: { trade: Trade }) {
           </span>
         )}
         <span className="ml-auto flex">
-          {t.status === "open" && (
-            <button onClick={() => closeTrade(t.id)} className="chip">
-              Kapattım
+          {t.status !== "waiting" && (
+            <button onClick={() => setAsking(!asking)} aria-expanded={asking} className="chip">
+              {t.status === "open" ? "Kapattım" : "Düzelt"}
             </button>
           )}
           <button onClick={() => removeTrade(t.id)} aria-label={`${t.base} işlemini günlükten sil`} className="chip">
@@ -46,9 +96,12 @@ function TradeRow({ trade: t }: { trade: Trade }) {
           </button>
         </span>
       </div>
+      {asking && <ExitForm trade={t} now={now} onDone={() => setAsking(false)} />}
       <p className="num text-xs text-muted">
         {dateTime(t.added)} · Giriş {price(t.entry, t.decimals)} · Hedef {price(t.target, t.decimals)} · Stop{" "}
         {price(t.stop, t.decimals)}
+        {t.liquidation && ` · Likidasyon ${price(t.liquidation, t.decimals)} (tahmini)`}
+        {isDone(t) && t.exit && ` · Çıkış ${price(t.exit, t.decimals)}`}
       </p>
     </li>
   );
@@ -139,7 +192,7 @@ export function JournalPanel({ coin }: { coin?: Coin }) {
             Risk hesaplayıcıya giriş, hedef ve stop yazıp “Günlüğe ekle”ye bas: o girişten işleme girmiş sayılırsın. Sitedeki grafikte
             Long veya Short kutusu çizip de ekleyebilirsin; o zaman giriş şu anki fiyata yakın değilse fiyatın oraya gelmesi beklenir.
           </p>
-          <p>Site sonucu fiyattan kendisi izler. Kapalıyken geçen süreyi de sonradan tamamlar. Erken çıkarsan “Kapattım”a bas.</p>
+          <p>Site sonucu fiyattan kendisi izler. Kapalıyken geçen süreyi de sonradan tamamlar. Erken çıkarsan “Kapattım”a basıp çıkış fiyatını yaz. Yanlış bir sonucu “Düzelt” ile değiştirebilirsin. Likidasyon stoptan önce geliyorsa site onu izler.</p>
           <p>
             Her işlemle birlikte o andaki yön puanı ve haber havası saklanır, hangi durumda kazandığın buradan çıkar. Site Binance
             hesabını görmez, işlem açmaz. Günlük yalnızca bu tarayıcıda durur; CoinGlass eklentisinde ya da ona bağlıyken sunucuda da
