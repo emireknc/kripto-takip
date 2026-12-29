@@ -44,6 +44,7 @@ npx vercel --prod
 | `src/components/ExtensionPanel.tsx` | The page `/eklenti/panel` that the extension shows |
 | `src/lib/serverJournal.ts` | Stores journals under a random code and follows open trades on the server |
 | `src/lib/scan.ts` | Finds busy coins standing at an often-touched support or resistance |
+| `lab/` | The shadow model, trained every night on GitHub; see below |
 | `supabase/` | SQL for the tables and the hourly call |
 | `src/lib/drawings.ts` | Geometry of every drawing tool, shared by painting and clicking |
 | `src/components/drawingLayer.ts` | Paints drawings on the chart and handles mouse, touch and keyboard |
@@ -108,6 +109,23 @@ Each entry in `events.json` has a local `date` and `time` with its `timeZone`; t
 - It learns again at every candle close while the page is open. Nothing runs on a server: after days away, the missing candles are loaded from Binance.
 - The live record ("Canlı karne") saves the ranges, the direction of the drawn forecast and the touch chances of a stop on each side as soon as they are calculated, and checks them against Binance candles when their time is up. Estimates of the same coin, timeframe and length never overlap. It gives a verdict only after 100 results from 14 different days, because coins move together.
 - The journal follows trades added from a long or short box and stores the direction score and news mood of that moment. Patterns are described after 10 finished trades.
+
+## The shadow model
+
+`lab/shadow.py` is a stronger model for the price ranges (LightGBM, learning from 8 coins and 3 years of 1h candles together). It is **not used on the site**. `.github/workflows/shadow.yml` runs it every night on GitHub, free for public repositories and without keys, and writes the comparison to the branch `shadow-record`, whose README shows the result in Turkish.
+
+- For each finished day it learns only from outcomes known when that day started, estimates all 24 hours, and is compared with the site's own code (`lab/champion.ts`). Both learn once a day here; the site itself learns at every candle. Counting starts on 2026-12-30. A day is scored about three days later, when its 48 hours are over.
+- Rule, fixed on 2026-12-29: at least 1% less range error, not explained by luck (95%, drawing whole weeks), ranges holding 78-82%, better on 6 of 8 coins. Judged after 60 days and then every 30. Passing changes nothing by itself; moving it to the site is a separate decision.
+- On the past year (2025-12-26 to 2026-12-26, learning again every 30 days) the range error fell by 1.2% over 4 hours (0.7 to 1.6%, better on 8 of 8 coins), 0.8% over 16 hours (-0.1 to 1.5%) and 0.4% over 48 hours (-0.6 to 1.4%). Only 4 hours passed. On the last 21 of those days it was worse on all three.
+- Also tried on that year: open interest, long/short ratios and funding added almost nothing over 4 hours, and giving the simple model three years of all coins did not help. It says nothing about direction.
+- Data comes from Binance's public archive, a day late, because Binance refuses its live API in some countries where GitHub's machines may stand. Live liquidations are not in it.
+- GitHub may stop scheduled runs after 60 days without activity in the repository; the Actions page then offers to turn them on again.
+
+```
+pip install -r lab/requirements.txt
+python -m unittest discover lab
+python lab/shadow.py backtest <folder> 365   # about 5 minutes
+```
 
 ## Known gaps
 

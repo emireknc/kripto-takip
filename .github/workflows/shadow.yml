@@ -1,0 +1,57 @@
+# Trains the shadow model every night and writes its record to the branch `shadow-record`.
+# Uses only Binance's public archive, so it needs no keys. The site is not changed.
+name: Shadow model
+
+on:
+  schedule:
+    - cron: "23 10 * * *"
+  workflow_dispatch:
+
+concurrency: shadow-model
+
+permissions:
+  contents: write
+
+jobs:
+  learn:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Install
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet -r lab/requirements.txt
+
+      - name: Test
+        run: '"$RUNNER_TEMP/venv/bin/python" -m unittest discover lab'
+
+      - name: Load the record
+        run: |
+          git init --quiet -b shadow-record record
+          cd record
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          # An unreachable server must stop the run; only a missing branch means a new record.
+          if [ -n "$(git ls-remote --heads origin shadow-record)" ]; then
+            git fetch --quiet origin shadow-record
+            git reset --quiet --hard FETCH_HEAD
+          fi
+
+      - name: Learn and compare
+        run: |
+          "$RUNNER_TEMP/venv/bin/python" lab/shadow.py nightly record
+          cat record/README.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save the record
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd record
+          git add -A
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --quiet -m "Record of $(date -u +%F)"
+          git push "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" shadow-record

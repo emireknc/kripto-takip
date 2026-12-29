@@ -164,6 +164,28 @@ function examine(results: number[], wins: number): Exam {
 const quantile = (sorted: number[], q: number) =>
   sorted[Math.min(sorted.length - 1, Math.max(0, Math.round(q * (sorted.length - 1))))];
 
+/** Moves over `h` candles that ended by candle `to`, relative to their expected size. */
+function moves(candles: Candle[], h: number, from: number, to: number, size: (i: number) => number): number[] {
+  const list: number[] = [];
+  for (let i = Math.max(from, VOLATILITY_WARMUP); i + h <= to; i++) {
+    list.push((candles[i + h].close / candles[i].close - 1) / size(i));
+  }
+  return list;
+}
+
+function edges(list: number[]): [number, number] {
+  const tail = (1 - LEARN.coverage) / 2;
+  const sorted = [...list].sort((x, y) => x - y);
+  return [quantile(sorted, tail), quantile(sorted, 1 - tail)];
+}
+
+/** Learns from candles up to `until`; gives the expected range after candle i as shares of its close. */
+export function rangeFrom(candles: Candle[], h: number, until: number, learnSize = rangeVolatility(candles)) {
+  const size = learnSize(h, until);
+  const [low, high] = edges(moves(candles, h, 0, until, size));
+  return (i: number) => ({ low: 1 + low * size(i), high: 1 + high * size(i) });
+}
+
 /** `candles` must be closed. Null when there is too little history. */
 export function learn(candles: Candle[]): Learned | null {
   const { rows, atr: a } = features(candles);
@@ -216,27 +238,14 @@ export function learn(candles: Candle[]): Learned | null {
   const learnSize = rangeVolatility(candles);
   const touchSize = volatility(candles);
   const ranges = LEARN.horizons.map((h): Range => {
-    const move = (i: number) => candles[i + h].close / candles[i].close - 1;
-    /** Moves relative to their expected size. */
-    const moves = (from: number, to: number, size: (i: number) => number) => {
-      const list: number[] = [];
-      for (let i = Math.max(from, VOLATILITY_WARMUP); i + h <= to; i++) list.push(move(i) / size(i));
-      return list;
-    };
-    const tail = (1 - LEARN.coverage) / 2;
-    const edges = (list: number[]) => {
-      const sorted = [...list].sort((x, y) => x - y);
-      return [quantile(sorted, tail), quantile(sorted, 1 - tail)];
-    };
     const sizeThen = learnSize(h, split - 1);
-    const [low, high] = edges(moves(0, split - 1, sizeThen));
-    const later = moves(split, last, sizeThen);
-    const sizeNow = learnSize(h, last);
-    const [lowNow, highNow] = edges(moves(0, last, sizeNow));
+    const [low, high] = edges(moves(candles, h, 0, split - 1, sizeThen));
+    const later = moves(candles, h, split, last, sizeThen);
+    const now = rangeFrom(candles, h, last, learnSize)(last);
     return {
       candles: h,
-      low: candles[last].close * (1 + lowNow * sizeNow(last)),
-      high: candles[last].close * (1 + highNow * sizeNow(last)),
+      low: candles[last].close * now.low,
+      high: candles[last].close * now.high,
       held: later.filter((m) => m >= low && m <= high).length / later.length,
       adverse: adverseMoves(candles, h, touchSize(h, last)),
     };
