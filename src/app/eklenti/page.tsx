@@ -10,15 +10,14 @@ const STEPS = [
     <a href="/kripto-takip-eklenti.zip" download className="text-accent underline">
       Eklentiyi indir
     </a>{" "}
-    (sürüm {manifest.version}). İnen dosyaya sağ tıkla, “Tümünü ayıkla” de. Klasörü silmeyeceğin bir yere koy; silinirse eklenti de
-    gider.
+    (sürüm {manifest.version}). İnen dosyayı aç, içindeki <strong>kripto-takip</strong> klasörünü silmeyeceğin bir yere çıkar; silinirse eklenti de gider.
   </>,
   <>
     Opera’da adres çubuğuna <code>opera://extensions</code> yaz. Chrome’da <code>chrome://extensions</code>, Edge’de{" "}
     <code>edge://extensions</code>.
   </>,
   <>“Geliştirici modu”nu aç.</>,
-  <>“Paketlenmemiş öğe yükle”ye (İngilizcede “Load unpacked”) bas ve ayıkladığın <strong>kripto-takip-eklenti</strong> klasörünü seç. Zip dosyasını seçme, sürükleyip bırakma.</>,
+  <>“Paketlenmemiş öğe yükle”ye (İngilizcede “Load unpacked”) bas ve çıkardığın <strong>kripto-takip</strong> klasörünü seç. Zip dosyasını seçme, sürükleyip bırakma.</>,
   <>
     <a href="https://www.coinglass.com/legend" target="_blank" rel="noopener" className="text-accent underline">
       CoinGlass Legend
@@ -65,8 +64,8 @@ export default function Page() {
             Fiyatlar Binance’ten geldiği için o ağda hesap yapılamaz.
           </li>
           <li>
-            <strong>2.0.0’dan eski sürümün varsa</strong> son bir kez elle güncelle: eskisini kaldırma, kaldırırsan günlüğünün kodu silinir. Yeni zip’in içindekileri eski
-            klasörün üzerine kopyala, eklentiler sayfasında Kripto Takip’in yenile (↻) düğmesine bas, sonra CoinGlass’ı F5 ile yenile.
+            <strong>2.0.1’den eski sürümün varsa</strong> son bir kez elle güncelle: eskisini kaldırma, kaldırırsan günlüğünün kodu silinir. Yeni
+            <strong> kripto-takip</strong> klasörünün içindekileri eski klasörün üzerine kopyala, eklentiler sayfasında Kripto Takip’in yenile (↻) düğmesine bas, sonra CoinGlass’ı F5 ile yenile.
             Garanti olsun dersen önce büyük paneldeki “Günlüğün tamamını sitede aç” linkini sakla.
           </li>
         </ul>
