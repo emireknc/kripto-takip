@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { coinFor, COINGLASS, parseState, timeframeFor, type ChartState } from "@/lib/extension";
+import { coinFor, COINGLASS, parseInstall, parseState, timeframeFor, type ChartState, type Install } from "@/lib/extension";
 import { price } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import { useAnalysis } from "@/state/analyses";
@@ -81,6 +81,7 @@ const openFull = () => window.parent.postMessage({ type: "full" }, COINGLASS);
 /** What the browser extension shows next to the CoinGlass chart. */
 export function ExtensionPanel() {
   const [state, setState] = useState<ChartState | null>(null);
+  const [install, setInstall] = useState<Install | null>(null);
   const { byId, list, error } = useStore(coins);
   const root = useRef<HTMLDivElement>(null);
   const mini = state?.view === "mini";
@@ -100,9 +101,13 @@ export function ExtensionPanel() {
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (e.source !== window.parent || e.origin !== COINGLASS) return;
+      const known = parseInstall(e.data);
+      if (known) {
+        connectJournal(known.code.toLowerCase());
+        setInstall(known);
+      }
       const next = parseState(e.data);
       if (!next) return;
-      connectJournal(next.code.toLowerCase());
       // Keeps the last coin while the chart is briefly unreadable.
       setState((old) => (next.symbol || !old ? next : { ...old, status: next.status, position: null }));
     };
@@ -114,9 +119,9 @@ export function ExtensionPanel() {
   const coin = state?.symbol ? coinFor(state, byId) : undefined;
   return (
     <div ref={root} data-mini={mini || undefined} className="space-y-3">
-      {state && !state.store && state.version !== manifest.version && (
+      {install && !install.store && install.version !== manifest.version && (
         <p className="rounded bg-warn/15 p-2 text-sm text-warn">
-          Eklentinin yeni sürümü var.{" "}
+          Eklentiyi son bir kez elle güncelle, sonra hep kendisi güncellenir.{" "}
           <a href="/eklenti" target="_blank" rel="noopener" className="underline">
             Güncelle
           </a>

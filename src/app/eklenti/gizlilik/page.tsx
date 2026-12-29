@@ -7,7 +7,7 @@ export default function Page() {
   return (
     <div className="mx-auto max-w-3xl space-y-3">
       <h1 className="text-lg font-bold">Eklenti gizlilik bildirimi</h1>
-      <p className="text-sm text-muted">Son güncelleme: 28 Aralık 2026. English version below.</p>
+      <p className="text-sm text-muted">Son güncelleme: 29 Aralık 2026. English version below.</p>
       <Panel title="Türkçe">
         <ul className="list-disc space-y-2 p-3 pl-8">
           <li>
@@ -31,7 +31,7 @@ export default function Page() {
             <strong>Neyi okumaz?</strong> Şifreni, bakiyeni, CoinGlass veya Binance hesabını ve başka siteleri okumaz.
           </li>
           <li>
-            <strong>Bağlandığı yerler:</strong> Panel bu siteden açılır, fiyatları tarayıcından doğrudan Binance’ten alır. “Türkçeye
+            <strong>Bağlandığı yerler:</strong> Eklentinin güncel kodu ve panel bu siteden gelir, fiyatları tarayıcından doğrudan Binance’ten alır. “Türkçeye
             çevir”e basarsan haber metni MyMemory’ye gider. Her internet sitesi gibi bu hizmetler de IP adresini görebilir.
           </li>
         </ul>
@@ -59,7 +59,7 @@ export default function Page() {
             <strong>Never reads</strong> passwords, balances, CoinGlass or Binance accounts, or other sites.
           </li>
           <li>
-            <strong>Connects to</strong> this site for the panel and to Binance for prices. If you press the translate button, the news
+            <strong>Connects to</strong> this site for its current code and the panel, and to Binance for prices. If you press the translate button, the news
             text goes to MyMemory. Like any website, these services can see your IP address.
           </li>
         </ul>

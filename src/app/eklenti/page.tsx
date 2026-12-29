@@ -65,7 +65,7 @@ export default function Page() {
             Fiyatlar Binance’ten geldiği için o ağda hesap yapılamaz.
           </li>
           <li>
-            <strong>Yeni sürüm kurarken:</strong> eskisini kaldırma, kaldırırsan günlüğünün kodu silinir. Yeni zip’in içindekileri eski
+            <strong>2.0.0’dan eski sürümün varsa</strong> son bir kez elle güncelle: eskisini kaldırma, kaldırırsan günlüğünün kodu silinir. Yeni zip’in içindekileri eski
             klasörün üzerine kopyala, eklentiler sayfasında Kripto Takip’in yenile (↻) düğmesine bas, sonra CoinGlass’ı F5 ile yenile.
             Garanti olsun dersen önce büyük paneldeki “Günlüğün tamamını sitede aç” linkini sakla.
           </li>
@@ -92,7 +92,10 @@ export default function Page() {
         <ul className="list-disc space-y-2 p-3 pl-8">
           <li>Fiyatın yükselip düşeceğini söylemez, yalnızca riskini gösterir. Yatırım tavsiyesi değildir.</li>
           <li>CoinGlass’la bir bağlantımız yok. Sayfalarını değiştirirlerse okuma bozulabilir; panel o zaman bunu yazar.</li>
-          <li>Kendiliğinden güncellenmez. Yeni sürüm çıkınca panelde uyarı görürsün.</li>
+          <li>
+            Bir kez kurulur, sonra kendiliğinden güncellenir: her açılışta güncel kodunu bu siteden alır. Site açılmazsa kurduğun
+            günkü haliyle çalışır. Tarayıcının kuralları değişirse nadiren yeniden kurmak gerekebilir; panel o zaman bunu yazar.
+          </li>
         </ul>
       </Panel>
     </div>

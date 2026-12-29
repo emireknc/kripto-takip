@@ -40,7 +40,8 @@ npx vercel --prod
 | `src/lib/journal.ts` | Trade journal: follows trades and finds patterns in the results |
 | `src/lib/scorecard.ts` | Live record: estimates written down before their outcome, checked afterwards |
 | `src/lib/serverRecord.ts` | The part of the live record that the server keeps in Supabase |
-| `extension/` | Browser extension for CoinGlass Legend: `reader.js` reads the chart, `panel.js` shows the site's panel |
+| `extension/` | Browser extension for CoinGlass Legend, a shell: `loader.js` loads the site's `app.js`, `bridge.js` keeps the journal code |
+| `public/eklenti/app.js` | What the extension does on CoinGlass: reads the chart, shows the card and the panel |
 | `src/components/ExtensionPanel.tsx` | The page `/eklenti/panel` that the extension shows |
 | `src/lib/serverJournal.ts` | Stores journals under a random code and follows open trades on the server |
 | `src/lib/scan.ts` | Finds busy coins standing at an often-touched support or resistance |
@@ -55,14 +56,17 @@ npx vercel --prod
 
 ## The CoinGlass extension
 
-`extension/` works in Chromium browsers (Opera, Chrome, Edge). Visitors install it by hand from `/eklenti`; there is no store listing, so it does not update itself. The panel compares its version with `extension/manifest.json` and says when a newer one exists.
+`extension/` works in Chromium browsers (Opera, Chrome, Edge). Visitors install it by hand from `/eklenti`, once. After that it updates itself: on every visit `loader.js` adds the site's `public/eklenti/app.js` to the CoinGlass page. **So a push to `main` changes what runs inside CoinGlass for everyone.** Whoever controls the site controls that page; guard the GitHub and Vercel accounts accordingly.
 
-- `reader.js` reads the coin, the interval and the visitor's own drawings from CoinGlass Legend's React state. That is not a public interface: a change on their side breaks it, and the panel then says so. It does not read CoinGlass market data; their terms forbid bulk extraction.
-- `panel.js` shows `/eklenti/panel` in a frame: as a small card beside the pointer when a Long/Short box is drawn or clicked, and as the full panel on request. It is one frame in two sizes, so prices, estimates and the journal load once. Almost everything lives on the site, so most changes need no reinstall.
+- Only a change in `extension/` needs a new install, so keep that folder small and leave it alone. The panel compares the installed version with `extension/manifest.json` and asks for an update only then.
+- The package carries a copy of `app.js` for when the site's file cannot be loaded, for example if CoinGlass starts to forbid scripts from elsewhere.
+- `app.js` reads the coin, the interval and the visitor's own drawings from CoinGlass Legend's React state. That is not a public interface: a change on their side breaks it, and the panel then says so. It does not read CoinGlass market data; their terms forbid bulk extraction.
+- It shows `/eklenti/panel` in a frame: as a small card beside the pointer when a Long/Short box is drawn or clicked, and as the full panel on request. It is one frame in two sizes, so prices, estimates and the journal load once.
+- `bridge.js` hands the journal code straight to that frame. `app.js` runs inside the CoinGlass page, so it never gets the code.
 - Each saved trade also stores what cannot be found later: the other drawings with their positions, the leverage, the timeframe and the densest liquidation zones. Nothing learns from these yet; that needs a few hundred finished trades.
 - Nothing is saved until the visitor presses the save button. Journals are stored in the `trades` table under a random code that acts as the key: whoever has the code can read and change that journal.
 - The `key` in the manifest is a public key that keeps the extension's id, and so its saved journal code, the same in whatever folder it is unpacked. Stores give their own id, so it is left out of the store package.
-- After changing the extension, raise the version in the manifest and run `npm run pack:extension`. It writes `public/kripto-takip-eklenti.zip` for installing by hand and `store/kripto-takip-magaza.zip` for the stores. Listing texts are in `store/listing.md`; the privacy notice is `/eklenti/gizlilik`.
+- After changing `app.js` run `npm run pack:extension`, so that the copy in the package is current. Raise the version in the manifest only when `extension/` itself changed. It writes `public/kripto-takip-eklenti.zip` for installing by hand and `store/kripto-takip-magaza.zip` for the stores, which forbid code from elsewhere: that one has no `loader.js`. Listing texts are in `store/listing.md`; the privacy notice is `/eklenti/gizlilik`.
 
 ## Data sources
 

@@ -68,7 +68,7 @@ Prices come from Binance, so nothing can be calculated on networks that cannot r
 ## Notes for the reviewer
 
 - To test: open https://www.coinglass.com/legend (no account needed), choose the Long Position tool on the left and click on the chart. Your network must be able to reach fapi.binance.com.
-- All extension code is in `reader.js` and `panel.js`, neither minified nor obfuscated. `reader.js` runs in the page because the drawings only exist in the page's own state. The extension loads no external script into the page or into itself.
+- All extension code is in `app.js` and `bridge.js`, neither minified nor obfuscated. `app.js` runs in the page because the drawings only exist in the page's own state. The extension loads no external script into the page or into itself.
 - The panel's content is our own website, shown in an iframe: https://kripto-takip-sable.vercel.app/eklenti/panel
 - `storage`: keeps the random journal code.
 - Access to `www.coinglass.com`: to read the visitor's own drawings, the coin and the timeframe, and to show the panel.

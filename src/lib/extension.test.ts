@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coinFor, parseState, timeframeFor } from "./extension";
+import { coinFor, parseInstall, parseState, timeframeFor } from "./extension";
 import type { Coin } from "./types";
 
 const message = {
@@ -19,8 +19,17 @@ describe("messages from the extension", () => {
   it("reads a position and drops what it does not know", () => {
     expect(parseState(message)).toMatchObject({ position: message.position, tools: ["trendLine"] });
     expect(parseState({ ...message, position: { ...message.position, stop: NaN } })?.position).toBeNull();
-    expect(parseState({ ...message, code: "x" })).toBeNull();
     expect(parseState({ ...message, type: "other" })).toBeNull();
+  });
+  it("reads the journal code apart from the chart, also from versions that sent both at once", () => {
+    const { code } = message;
+    expect(parseInstall({ type: "code", code, version: "2.0.0", store: true })).toEqual({ code, version: "2.0.0", store: true });
+    expect(parseInstall(message)).toEqual({ code, version: "1.0.0", store: false });
+    expect(parseInstall({ type: "code", code: "x" })).toBeNull();
+    // The page only sends the chart: that is no install.
+    expect(parseInstall({ ...message, code: undefined })).toBeNull();
+    expect(parseState({ ...message, code: undefined })).not.toBeNull();
+    expect(parseState({ type: "code", code })).toBeNull();
   });
   it("shows everything unless the card is asked for", () => {
     expect(parseState(message)?.view).toBe("full");

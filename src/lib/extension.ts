@@ -5,11 +5,15 @@ import type { Coin, Side } from "./types";
 /** The only page that may talk to the extension panel. */
 export const COINGLASS = "https://www.coinglass.com";
 
-export interface ChartState {
+/** What only the installed extension knows. */
+export interface Install {
   version: string;
   /** Installed from a store, which updates it by itself. */
   store: boolean;
   code: string;
+}
+
+export interface ChartState {
   /** The small card beside the pointer, or everything. Versions before 1.4.0 only had the latter. */
   view: "mini" | "full";
   status: "ok" | "loading" | "unreadable" | "old";
@@ -22,22 +26,28 @@ export interface ChartState {
   lines: Line[];
 }
 
-/** Checks a message from the extension; null when it is something else. */
+const text = (v: unknown) => (typeof v === "string" ? v.slice(0, 40) : "");
+
+/** Reads the journal code; versions before 2.0.0 sent it along with the chart. */
+export function parseInstall(raw: unknown): Install | null {
+  const s = raw as Record<string, unknown> | null;
+  if (!s || typeof s !== "object" || (s.type !== "code" && s.type !== "state")) return null;
+  if (typeof s.code !== "string" || !UUID.test(s.code)) return null;
+  return { version: text(s.version), store: s.store === true, code: s.code };
+}
+
+/** Checks a message about the chart; null when it is something else. */
 export function parseState(raw: unknown): ChartState | null {
   if (!raw || typeof raw !== "object" || (raw as { type?: unknown }).type !== "state") return null;
   const s = raw as Record<string, unknown>;
-  const text = (v: unknown) => (typeof v === "string" ? v.slice(0, 40) : "");
   const status = (["ok", "loading", "unreadable", "old"] as const).find((x) => x === s.status);
-  if (!status || typeof s.code !== "string" || !UUID.test(s.code)) return null;
+  if (!status) return null;
   const p = s.position as ChartState["position"];
   const good =
     p &&
     (p.side === "long" || p.side === "short") &&
     [p.entry, p.target, p.stop].every((v) => typeof v === "number" && Number.isFinite(v) && v > 0);
   return {
-    version: text(s.version),
-    store: s.store === true,
-    code: s.code,
     view: s.view === "mini" ? "mini" : "full",
     status,
     exchange: text(s.exchange),
