@@ -1,8 +1,9 @@
 import { useEffect } from "react";
 import { LEARN } from "@/config/analysis";
 import type { AnalysisTimeframe } from "@/lib/analysis";
-import { loadClosedKlines, serverNow } from "@/lib/binance/api";
+import { loadClosedKlines, loadFlowCandles, serverNow } from "@/lib/binance/api";
 import type { Learned } from "@/lib/learn";
+import { FLOW_CANDLES, usableModel, withModel, type ShadowModel } from "@/lib/shadow";
 import { createStore, useStore } from "@/lib/store";
 import { INTERVAL_MS, type Candle, type Coin } from "@/lib/types";
 import { writeDown } from "./scorecard";
@@ -38,6 +39,32 @@ function runLearning(key: string, candles: Candle[]): Promise<Learned | null> {
   });
 }
 
+let model: { at: number; value: Promise<ShadowModel | null> } | undefined;
+
+/** The learned model, once a part of it has passed its exam. Asked for at most once an hour. */
+function passedModel(): Promise<ShadowModel | null> {
+  if (!model || Date.now() - model.at > 3_600_000) {
+    const value = fetch("/api/model", { signal: AbortSignal.timeout(20_000) })
+      .then(async (res) => {
+        const raw: unknown = res.ok ? await res.json() : null;
+        return usableModel(raw, serverNow()) ? raw : null;
+      })
+      .catch(() => null);
+    model = { at: Date.now(), value };
+  }
+  return model.value;
+}
+
+/** Uses the model where it proved better; without it the site's own ranges stay. */
+async function improve(coin: Coin, tf: AnalysisTimeframe, data: Learned): Promise<Learned> {
+  if (tf !== "1h" || coin.market !== "futures") return data;
+  const m = await passedModel();
+  if (!m || !Object.values(m.horizons).some((h) => h.edges[coin.id])) return data;
+  return loadFlowCandles(coin, FLOW_CANDLES)
+    .then((candles) => withModel(data, m, coin.id, candles))
+    .catch(() => data);
+}
+
 const keyOf = (coin: Coin, tf: AnalysisTimeframe) => `${coin.id}|${tf}`;
 
 /** Loads only candles missing since last time, then learns again from all of them. */
@@ -53,7 +80,8 @@ function refresh(coin: Coin, tf: AnalysisTimeframe): Promise<void> {
       const first = rows[0]?.time ?? Infinity;
       const candles = [...old.filter((c) => c.time < first), ...rows].slice(-LEARN.candles);
       history.set(key, candles);
-      const data = await runLearning(key, candles);
+      const own = await runLearning(key, candles);
+      const data = own && (await improve(coin, tf, own));
       learned.set((p) => ({ ...p, [key]: { data } }));
       if (data) writeDown(coin, tf, data);
     } catch (e) {

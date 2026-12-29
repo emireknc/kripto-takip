@@ -1,5 +1,6 @@
-# Trains the shadow model every night and writes its record to the branch `shadow-record`.
-# Uses only Binance's public archive, so it needs no keys. The site is not changed.
+# Trains the shadow model every night, writes its record to the branch `shadow-record`
+# and the newest model to `shadow-model`, where the site's server reads it.
+# Uses only Binance's public archive, so it needs no keys.
 name: Shadow model
 
 on:
@@ -43,15 +44,25 @@ jobs:
       - name: Learn and compare
         run: |
           "$RUNNER_TEMP/venv/bin/python" lab/shadow.py nightly record
+          mkdir model && mv record/model.json model/
           cat record/README.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Save the record
         env:
           TOKEN: ${{ github.token }}
         run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          remote="https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git"
           cd record
           git add -A
-          git diff --cached --quiet && exit 0
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit --quiet -m "Record of $(date -u +%F)"
-          git push "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" shadow-record
+          if ! git diff --cached --quiet; then
+            git commit --quiet -m "Record of $(date -u +%F)"
+            git push "$remote" shadow-record
+          fi
+          # Only the newest model is kept: a copy of every night would fill the repository.
+          cd ../model
+          git init --quiet -b shadow-model
+          git add -A
+          git commit --quiet -m "Model of $(date -u +%F)"
+          git push --force "$remote" shadow-model

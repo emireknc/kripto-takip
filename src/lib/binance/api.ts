@@ -1,3 +1,4 @@
+import type { FlowCandle } from "../shadow";
 import type { Candle, Coin, Interval, Market, OiPoint, Timeframe } from "../types";
 import { getJson } from "./http";
 
@@ -117,7 +118,7 @@ export async function loadTickers(market: Market): Promise<[string, Ticker][]> {
   return rows.map((r) => [r.symbol, { price: +r.lastPrice, change: +r.priceChangePercent, volume: +r.quoteVolume }]);
 }
 
-type RawKline = [number, string, string, string, string, string, number, ...unknown[]];
+type RawKline = [number, string, string, string, string, string, number, string, number, string, ...unknown[]];
 
 async function klines(coin: Coin, interval: Interval, limit: number, endTime?: number): Promise<Candle[]> {
   const base = coin.market === "futures" ? `${FAPI}/fapi/v1/klines` : `${SPOT_API}/api/v3/klines`;
@@ -145,6 +146,28 @@ export async function loadClosedKlines(coin: Coin, interval: Interval, count: nu
   const rows = await loadKlines(coin, interval, count);
   const now = serverNow();
   return rows.filter((c) => c.closeTime < now);
+}
+
+/** Closed futures 1h candles with money traded, number of trades and share bought by takers. At most 1500. */
+export async function loadFlowCandles(coin: Coin, count: number): Promise<FlowCandle[]> {
+  await syncClock();
+  const q = new URLSearchParams({ symbol: coin.id, interval: "1h", limit: String(count) });
+  const rows = await getJson<RawKline[]>(`${FAPI}/fapi/v1/klines?${q}`);
+  const now = serverNow();
+  return rows
+    .map((r) => ({
+      time: r[0],
+      open: +r[1],
+      high: +r[2],
+      low: +r[3],
+      close: +r[4],
+      volume: +r[5],
+      closeTime: r[6],
+      quoteVolume: +r[7],
+      trades: r[8],
+      takerBuy: +r[9],
+    }))
+    .filter((c) => c.closeTime < now);
 }
 
 export async function loadOpenInterest(symbol: string, period: Timeframe): Promise<OiPoint[]> {

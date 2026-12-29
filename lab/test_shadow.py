@@ -34,7 +34,7 @@ class Shadow(unittest.TestCase):
         for candles in (k, changed):
             t = {"A": shadow.table(candles, 16, RELEASES)}
             at = np.flatnonzero(t["A"]["close"] == day)
-            out.append(shadow.learn(t, 16, day)("A", at))
+            out.append(shadow.Model(t, 16, day).ranges("A", at))
         np.testing.assert_array_equal(*out)
 
     def test_range_holds_about_as_often_as_it_says(self):
@@ -42,7 +42,7 @@ class Shadow(unittest.TestCase):
         day = pd.Timestamp("2025-07-01")
         t = {"A": shadow.table(k, 4, RELEASES)}
         i = np.flatnonzero((t["A"]["close"] >= day) & ~np.isnan(t["A"]["move"]))
-        low, high = shadow.learn(t, 4, day)("A", i).T
+        low, high = shadow.Model(t, 4, day).ranges("A", i).T
         end = 1 + t["A"]["move"][i]
         self.assertAlmostEqual(((end >= low) & (end <= high)).mean(), 0.8, delta=0.06)
 

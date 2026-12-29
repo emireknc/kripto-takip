@@ -38,6 +38,8 @@ export interface Range {
   high: number;
   /** How often the price really ended inside such a range during the exam. */
   held: number;
+  /** Calculated by the model of shadow.ts instead of the site's own method. */
+  model?: boolean;
   /** Worst moves against each side on the way there; see touch.ts. */
   adverse: Record<Side, number[]>;
 }

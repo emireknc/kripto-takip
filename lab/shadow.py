@@ -1,6 +1,8 @@
 """Shadow model: learns price ranges every night and is compared with the site's own method.
 
-Nothing here reaches the site. For each finished day both sides learn only from
+Every night the newest model is also written to model.json. The site's server uses
+it for live estimates that are stored but not shown, and the site itself uses a
+horizon only while its latest verdict here is a pass. For each finished day both sides learn only from
 candles that closed before that day and then estimate the 80% range after each of
 its 24 hours. A day is scored once the longest horizon is over.
 
@@ -150,29 +152,49 @@ def table(k: pd.DataFrame, h: int, releases: list[dict]) -> dict:
     }
 
 
-def learn(tables: dict[str, dict], h: int, day: pd.Timestamp):
+class Model:
     """Learns from all coins together, only from outcomes known when `day` starts."""
-    known = {}
-    for coin, t in tables.items():
-        ends = t["close"] + h * HOUR
-        known[coin] = np.flatnonzero((ends <= day) & (t["close"] > day - pd.DateOffset(years=YEARS)))
-    part = lambda name, step=1: np.concatenate([tables[c][name][i[::step]] for c, i in known.items()])
-    x, y = part("linear"), part("size")
-    weights = np.linalg.solve(x.T @ x + np.eye(x.shape[1]), x.T @ y)
-    # The trees learn what the linear part leaves over.
-    left = part("size", 2) - part("linear", 2) @ weights
-    trees = lgb.train(SETTINGS, lgb.Dataset(part("trees", 2), left), TREES)
-    size = lambda t, i: np.exp(t["linear"][i] @ weights + trees.predict(t["trees"][i]))
-    edges = {}
-    for coin, i in known.items():
-        i = i[-CALIBRATE:]
-        t = tables[coin]
-        edges[coin] = np.quantile(t["move"][i] / size(t, i), [(1 - COVERAGE) / 2, (1 + COVERAGE) / 2])
 
-    def ranges(coin: str, i: np.ndarray) -> np.ndarray:
-        return 1 + np.outer(size(tables[coin], i), edges[coin])
+    def __init__(self, tables: dict[str, dict], h: int, day: pd.Timestamp):
+        known = {}
+        for coin, t in tables.items():
+            ends = t["close"] + h * HOUR
+            known[coin] = np.flatnonzero((ends <= day) & (t["close"] > day - pd.DateOffset(years=YEARS)))
+        part = lambda name, step=1: np.concatenate([tables[c][name][i[::step]] for c, i in known.items()])
+        x, y = part("linear"), part("size")
+        self.tables = tables
+        self.weights = np.linalg.solve(x.T @ x + np.eye(x.shape[1]), x.T @ y)
+        # The trees learn what the linear part leaves over.
+        left = part("size", 2) - part("linear", 2) @ self.weights
+        self.trees = lgb.train(SETTINGS, lgb.Dataset(part("trees", 2), left), TREES)
+        self.edges = {}
+        for coin, i in known.items():
+            i = i[-CALIBRATE:]
+            moves = tables[coin]["move"][i] / self.size(coin, i)
+            self.edges[coin] = np.quantile(moves, [(1 - COVERAGE) / 2, (1 + COVERAGE) / 2])
 
-    return ranges
+    def size(self, coin: str, i: np.ndarray) -> np.ndarray:
+        t = self.tables[coin]
+        return np.exp(t["linear"][i] @ self.weights + self.trees.predict(t["trees"][i]))
+
+    def ranges(self, coin: str, i: np.ndarray) -> np.ndarray:
+        return 1 + np.outer(self.size(coin, i), self.edges[coin])
+
+    def export(self) -> dict:
+        """What src/lib/shadow.ts needs to repeat the estimate. A tree is a leaf value or [input, limit, below, above]."""
+
+        def node(n: dict):
+            if "leaf_value" in n:
+                return n["leaf_value"]
+            if n["decision_type"] != "<=":
+                raise ValueError("unknown kind of tree")
+            return [n["split_feature"], n["threshold"], node(n["left_child"]), node(n["right_child"])]
+
+        return {
+            "weights": self.weights.tolist(),
+            "trees": [node(t["tree_structure"]) for t in self.trees.dump_model()["tree_info"]],
+            "edges": {f"{coin}USDT": e.tolist() for coin, e in self.edges.items()},
+        }
 
 
 # Comparison
@@ -217,14 +239,14 @@ def compare(candles: dict[str, pd.DataFrame], first: pd.Timestamp, last: pd.Time
         model = None
         for n, day in enumerate(pd.date_range(first, last)):
             if n % relearn == 0:
-                model = learn(tables, h, day)
+                model = Model(tables, h, day)
             for coin, t in tables.items():
                 i = np.flatnonzero((t["close"] >= day) & (t["close"] < day + DAY))
                 end = 1 + t["move"][i]
                 if len(i) != 24 or np.isnan(end).any():
                     raise ValueError(f"{coin} {day:%Y-%m-%d}: the day is not complete")
                 keys = t["close"][i].to_numpy().astype("datetime64[ms]").astype("int64")
-                pair = {"site": np.array([site[coin][int(k), h] for k in keys]), "shadow": model(coin, i)}
+                pair = {"site": np.array([site[coin][int(k), h] for k in keys]), "shadow": model.ranges(coin, i)}
                 row = {"day": f"{day:%Y-%m-%d}", "coin": coin, "hours": h, "version": VERSION}
                 for name, ranges in pair.items():
                     row[f"{name}_error"] = round(float(interval_error(end, ranges).sum()), 8)
@@ -257,6 +279,28 @@ def checkpoint(days: int) -> int:
     return 0 if days < RULE["first"] else days - (days - RULE["first"]) % RULE["every"]
 
 
+def exam(scores: pd.DataFrame) -> dict:
+    """The latest verdict, which the site follows: only horizons that passed are used there."""
+    days = sorted(scores.day.unique()) if len(scores) else []
+    counted = checkpoint(len(days))
+    results = judge(scores[scores.day.isin(days[:counted])]) if counted else []
+    return {
+        "days": len(days), "counted": counted, "first": RULE["first"], "every": RULE["every"],
+        "results": [{k: v[k] if k in ("hours", "better", "passed") else round(float(v[k]), 5) for k in v} for v in results],
+    }
+
+
+def publish(candles: dict[str, pd.DataFrame], scores: pd.DataFrame, file: Path) -> None:
+    """Writes the newest model for the live estimates."""
+    _, info = champion({"BTC": candles["BTC"]}, *[candles["BTC"].index[-1].normalize() - DAY] * 2)
+    newest = min(k.index[-1] for k in candles.values()) + HOUR
+    horizons = {}
+    for h in info["horizons"]:
+        horizons[h] = Model({c: table(k, h, info["releases"]) for c, k in candles.items()}, h, newest).export()
+    data = {"version": VERSION, "trainedTo": int(newest.timestamp()) * 1000, "exam": exam(scores), "horizons": horizons}
+    file.write_text(json.dumps(data, separators=(",", ":")))
+
+
 def number(value: float, digits: int = 1) -> str:
     return f"{value * 100:.{digits}f}".replace(".", ",").replace("-", "−")
 
@@ -265,7 +309,7 @@ def report(scores: pd.DataFrame, backtest: bool = False) -> str:
     """Turkish summary shown on the record branch."""
     days = sorted(scores.day.unique()) if len(scores) else []
     lines = ["# Gölge model karnesi" if not backtest else "# Gölge model: geçmiş veride deneme", ""]
-    lines += ["Gölge model fiyatın yönünü değil, **ne kadar oynayabileceğini** tahmin eder. Sitede kullanılmaz; yalnızca sitenin bugünkü yöntemiyle karşılaştırılır.", ""]
+    lines += ["Gölge model fiyatın yönünü değil, **ne kadar oynayabileceğini** tahmin eder. Sitenin bugünkü yöntemiyle karşılaştırılır. Site bir süreyi ancak karar “Geçti” olunca kullanır; sonraki kararda kalırsa eski yönteme döner.", ""]
     if not days:
         return "\n".join(lines + [f"Henüz sonuç yok. İlk gün {START:%d.%m.%Y}; sonucu yaklaşık üç gün sonra gelir.", ""])
     lines += [f"{len(days)} gün, {pd.Timestamp(days[0]):%d.%m.%Y} – {pd.Timestamp(days[-1]):%d.%m.%Y}. Sürüm: `{VERSION}`.", ""]
@@ -308,17 +352,18 @@ def main() -> None:
         raise SystemExit(__doc__)
 
     new: list[dict] = []
+    begin = min(first, today) - pd.DateOffset(years=YEARS) - pd.Timedelta(days=31)
+    with ThreadPoolExecutor(8) as pool:
+        candles = dict(zip(COINS, pool.map(lambda c: download(c, begin, today), COINS)))
+    newest = min(k.index[-1] for k in candles.values()) + HOUR
     # The last estimate of a day is made at 23:00 and is over 48 hours later.
-    if first + 3 * DAY <= today:
-        begin = min(first, today) - pd.DateOffset(years=YEARS) - pd.Timedelta(days=31)
-        with ThreadPoolExecutor(8) as pool:
-            candles = dict(zip(COINS, pool.map(lambda c: download(c, begin, today), COINS)))
-        newest = min(k.index[-1] for k in candles.values()) + HOUR
-        last = min((newest - pd.Timedelta(hours=71)).normalize(), first + (CATCH_UP - 1) * DAY if mode == "nightly" else START - DAY)
-        if first <= last:
-            new = compare(candles, first, last, 1 if mode == "nightly" else 30)
+    last = min((newest - pd.Timedelta(hours=71)).normalize(), first + (CATCH_UP - 1) * DAY if mode == "nightly" else START - DAY)
+    if first <= last:
+        new = compare(candles, first, last, 1 if mode == "nightly" else 30)
     scores = old + new
     save(scores, file)
+    if mode == "nightly":
+        publish(candles, pd.DataFrame(scores, columns=FIELDS), folder / "model.json")
     text = report(pd.DataFrame(scores, columns=FIELDS), mode == "backtest")
     (folder / "README.md").write_text(text)
     print(f"{len(new) // (len(COINS) * 3)} new days\n\n{text}")

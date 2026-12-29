@@ -22,10 +22,13 @@ export interface Estimate {
   leans?: Side;
   /** A stop for each side and the chance that it is touched before `due`. */
   stops?: Record<Side, { price: number; chance: number }>;
+  /** Version of the model in training that made this estimate, and the site's own range of that moment. */
+  model?: string;
+  site?: { low: number; high: number };
   result?: { price: number; low: number; high: number };
 }
 
-export const estimateId = (e: Estimate) => `${e.coinId}|${e.tf}|${e.candles}|${e.asOf}`;
+export const estimateId = (e: Estimate) => `${e.coinId}|${e.tf}|${e.candles}|${e.asOf}${e.model ? `|${e.model}` : ""}`;
 
 /** Everything the site claims about a coin right now. */
 export function estimates(

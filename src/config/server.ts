@@ -25,3 +25,8 @@ export const SERVER_RECORD = {
   /** Estimates sent to the page, newest first; about four weeks. */
   shown: 2000,
 } as const;
+
+/** Written every night by .github/workflows/shadow.yml. */
+export const SHADOW_MODEL_URL = "https://raw.githubusercontent.com/emireknc/kripto-takip/shadow-model/model.json";
+/** Finished live estimates of that model in its summary: about three weeks. */
+export const SHADOW_SHOWN = 3000;

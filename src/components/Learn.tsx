@@ -223,6 +223,15 @@ export function LearnPanel({ coin, tf }: { coin: Coin; tf: AnalysisTimeframe }) 
                 ))}
               </tbody>
             </table>
+            {data.ranges.some((r) => r.model) && (
+              <p className="mt-1 text-xs text-muted">
+                {data.ranges
+                  .filter((r) => r.model)
+                  .map((r) => duration(r.candles * INTERVAL_MS[tf]))
+                  .join(" ve ")}{" "}
+                aralığını, sınavı geçen öğrenen model hesapladı.
+              </p>
+            )}
           </div>
           {data.forecast && <ForecastSection forecast={data.forecast} coin={coin} tf={tf} />}
           <p className="border-t border-line p-3 text-sm">

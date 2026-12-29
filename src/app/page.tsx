@@ -3,6 +3,7 @@ import { Calendar } from "@/components/Calendar";
 import { JournalPanel } from "@/components/Journal";
 import { LearnedWatchlist } from "@/components/Learn";
 import { ScorecardPanel } from "@/components/Scorecard";
+import { ShadowPanel } from "@/components/ShadowPanel";
 import { DailyDigest, NewsPanel } from "@/components/News";
 import { LevelScan } from "@/components/LevelScan";
 import { Suggestions } from "@/components/Suggestions";
@@ -24,6 +25,7 @@ export default function Home() {
         <Calendar />
         <JournalPanel />
         <ScorecardPanel />
+        <ShadowPanel />
         <AlertsPanel />
       </div>
     </div>
