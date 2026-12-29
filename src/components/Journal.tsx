@@ -72,6 +72,7 @@ function ExitForm({ trade: t, now, onDone }: { trade: Trade; now?: number; onDon
 function TradeRow({ trade: t }: { trade: Trade }) {
   const now = useTicker(t.coinId)?.price;
   const [asking, setAsking] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const r = isDone(t) ? resultR(t) : t.status === "open" && now ? resultR(t, now) : null;
   return (
     <li id={tradeRow(t.id)} className="border-t border-line px-3 py-2 text-sm">
@@ -91,11 +92,24 @@ function TradeRow({ trade: t }: { trade: Trade }) {
               {t.status === "open" ? "Kapattım" : "Düzelt"}
             </button>
           )}
-          <button onClick={() => removeTrade(t.id)} aria-label={`${t.base} işlemini günlükten sil`} className="chip">
+          <button onClick={() => setDeleting(!deleting)} aria-expanded={deleting} aria-label={`${t.base} işlemini günlükten sil`} className="chip">
             Sil
           </button>
         </span>
       </div>
+      {deleting && (
+        <div role="alert" className="my-1 rounded border border-down/40 bg-down/10 p-2">
+          <p>Bu işlem günlükten silinsin mi? İstatistiklerinden de çıkar, geri gelmez.</p>
+          <div className="-mb-1 -ml-2.5 mt-1 flex">
+            <button onClick={() => removeTrade(t.id)} className="chip text-down">
+              Evet, sil
+            </button>
+            <button autoFocus onClick={() => setDeleting(false)} className="chip">
+              Vazgeç
+            </button>
+          </div>
+        </div>
+      )}
       {asking && <ExitForm trade={t} now={now} onDone={() => setAsking(false)} />}
       <p className="num text-xs text-muted">
         {dateTime(t.added)} · Giriş {price(t.entry, t.decimals)} · Hedef {price(t.target, t.decimals)} · Stop{" "}
