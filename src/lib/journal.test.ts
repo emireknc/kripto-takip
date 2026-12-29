@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advance, lessons, newer, parseTrade, problem, resultR, type Trade } from "./journal";
+import { advance, alreadyOver, isFollowed, lessons, newer, parseTrade, problem, resultR, type Trade } from "./journal";
 import type { Candle } from "./types";
 
 const M = 60_000;
@@ -94,4 +94,30 @@ it("keeps the context of a trade, without what is malformed", () => {
   const context = { tf: "1h", leverage: 10, lines: [line, { type: "<b>", points: [] }], zones: [{ price: 1, long: 2, short: 0 }] };
   expect(parseTrade({ ...trade({ id }), context })?.context).toEqual({ ...context, lines: [line] });
   expect(parseTrade({ ...trade({ id }), context: { leverage: "x", lines: 1 } })?.context).toEqual({ lines: [], zones: [] });
+});
+
+describe("isFollowed", () => {
+  const same = { coinId: "BTCUSDT", side: "long", entry: 100, target: 110, stop: 95 } as const;
+  it("finds the same unfinished position", () => {
+    expect(isFollowed([trade()], same)).toBe(true);
+    expect(isFollowed([trade({ status: "open" })], same)).toBe(true);
+  });
+  it("allows a moved box, another side and a repeat after the end", () => {
+    expect(isFollowed([trade()], { ...same, stop: 94 })).toBe(false);
+    expect(isFollowed([trade({ side: "short" })], same)).toBe(false);
+    expect(isFollowed([trade({ status: "stop" })], same)).toBe(false);
+  });
+});
+
+describe("alreadyOver", () => {
+  it("accepts any price between stop and target, also away from the entry", () => {
+    expect(alreadyOver("long", 110, 95, 109)).toBeNull();
+    expect(alreadyOver("short", 90, 105, 91)).toBeNull();
+  });
+  it("refuses a position that would end at once", () => {
+    expect(alreadyOver("long", 110, 95, 111)).toContain("hedefi");
+    expect(alreadyOver("long", 110, 95, 94)).toContain("stopu");
+    expect(alreadyOver("short", 90, 105, 89)).toContain("hedefi");
+    expect(alreadyOver("short", 90, 105, 106)).toContain("stopu");
+  });
 });

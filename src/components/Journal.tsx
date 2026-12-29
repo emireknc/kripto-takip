@@ -7,6 +7,7 @@ import { useStore } from "@/lib/store";
 import type { Coin } from "@/lib/types";
 import { closeTrade, connectJournal, journal, journalCode, removeTrade, syncFailed } from "@/state/journal";
 import { useTicker } from "@/state/market";
+import { tradeRow } from "./SavedTrade";
 import { Info, Message, Panel } from "./ui";
 
 const STATUS: Record<Trade["status"], [string, string]> = {
@@ -23,7 +24,7 @@ function TradeRow({ trade: t }: { trade: Trade }) {
   const now = useTicker(t.coinId)?.price;
   const r = isDone(t) ? resultR(t) : t.status === "open" && now ? resultR(t, now) : null;
   return (
-    <li className="border-t border-line px-3 py-2 text-sm">
+    <li id={tradeRow(t.id)} className="border-t border-line px-3 py-2 text-sm">
       <div className="flex flex-wrap items-center gap-x-3">
         <strong>{t.base}</strong>
         <span className={t.side === "long" ? "text-up" : "text-down"}>{t.side === "long" ? "Long" : "Short"}</span>
@@ -135,9 +136,8 @@ export function JournalPanel({ coin }: { coin?: Coin }) {
       action={
         <Info label="İşlem günlüğü nasıl çalışır?">
           <p>
-            Risk hesaplayıcıya giriş, hedef ve stop yazıp “Günlüğe ekle”ye bas. Grafikte Long veya Short kutusu çizip de
-            ekleyebilirsin. Giriş fiyatı şu anki fiyata çok
-            yakınsa işlem açık sayılır, değilse fiyatın girişe gelmesi beklenir.
+            Risk hesaplayıcıya giriş, hedef ve stop yazıp “Günlüğe ekle”ye bas: o girişten işleme girmiş sayılırsın. Sitedeki grafikte
+            Long veya Short kutusu çizip de ekleyebilirsin; o zaman giriş şu anki fiyata yakın değilse fiyatın oraya gelmesi beklenir.
           </p>
           <p>Site sonucu fiyattan kendisi izler. Kapalıyken geçen süreyi de sonradan tamamlar. Erken çıkarsan “Kapattım”a bas.</p>
           <p>

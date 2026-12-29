@@ -282,7 +282,10 @@ export function DrawingOptions({ coin }: { coin: Coin }) {
         <>
           <button
             disabled={added?.drawing === selected && !added.error}
-            onClick={() => setAdded({ drawing: selected, error: addTrade(coin, selected) })}
+            onClick={() => {
+              const result = addTrade(coin, selected);
+              setAdded({ drawing: selected, error: typeof result === "string" ? result : null });
+            }}
             className="chip text-accent"
           >
             {added?.drawing === selected && !added.error ? "✓ Günlükte" : "Günlüğe ekle"}

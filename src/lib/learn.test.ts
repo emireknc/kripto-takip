@@ -46,4 +46,12 @@ describe("learn", () => {
     expect(l.plans.long.target).toBeGreaterThan(l.plans.long.entry);
     expect(l.plans.short.stop).toBeGreaterThan(l.plans.short.entry);
   });
+  it("gives worst moves for 1, 2 and 4 hours, from 15m candles only", () => {
+    const { hold } = learn(fromCloses(walk(2000), 900_000, 0, 1))!;
+    expect(hold.map((h) => h.hours)).toEqual([1, 2, 4]);
+    const middle = hold.map((h) => h.adverse.long[500]);
+    expect(middle[1]).toBeGreaterThan(middle[0]);
+    expect(middle[2]).toBeGreaterThan(middle[1]);
+    expect(learn(fromCloses(walk(2000), 3_600_000, 0, 1))!.hold).toEqual([]);
+  });
 });

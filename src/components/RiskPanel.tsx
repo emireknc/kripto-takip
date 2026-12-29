@@ -1,17 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { TAKER_FEE } from "@/config/analysis";
+import { HOLD, TAKER_FEE } from "@/config/analysis";
 import type { AnalysisTimeframe } from "@/lib/analysis";
-import { duration } from "@/lib/drawings";
 import { price } from "@/lib/format";
 import { calculateRisk } from "@/lib/liquidation";
 import { RELEASES } from "@/lib/releases";
 import { touchChance } from "@/lib/touch";
 import { INTERVAL_MS, type Coin, type Side } from "@/lib/types";
 import { createPersistentStore, useStore } from "@/lib/store";
-import { addPosition, type Position } from "@/state/journal";
+import { addPosition, journal, type Position } from "@/state/journal";
 import { useLearned } from "@/state/learned";
+import { SavedTrade } from "./SavedTrade";
 import { Info, Panel } from "./ui";
 
 const money = (v: number) => price(v, 2);
@@ -37,11 +37,9 @@ function Field({ label, value, onChange, hint }: { label: string; value: string;
 const chance = (v: number) => (v < 0.01 ? "%1’den az" : v > 0.99 ? "%99’dan fazla" : `%${Math.round(v * 100)}`);
 
 /** Distances are shares of the entry price; null leaves the column out. */
-function TouchChances(props: { coin: Coin; tf: AnalysisTimeframe; side: Side; stop: number | null; liquidation: number | null }) {
+function TouchChances(props: { coin: Coin; side: Side; stop: number | null; liquidation: number | null }) {
   const { coin, side, stop, liquidation } = props;
-  // On 4h the chances were off for long spans, so longer charts use 1h.
-  const tf = props.tf === "4h" || props.tf === "1d" ? "1h" : props.tf;
-  const { data, error } = useLearned([coin], tf)[coin.id];
+  const { data, error } = useLearned([coin], HOLD.tf)[coin.id];
   if (!data)
     return (
       <p className={`text-sm ${error ? "text-warn" : "text-muted"}`}>
@@ -52,14 +50,14 @@ function TouchChances(props: { coin: Coin; tf: AnalysisTimeframe; side: Side; st
             : "Değme ihtimali hesaplanıyor…"}
       </p>
     );
-  const rows = data.ranges.map((r) => ({
-    time: duration(r.candles * INTERVAL_MS[tf]),
+  const rows = data.hold.map((r) => ({
+    time: `${r.hours} saat`,
     stop: stop === null ? null : touchChance(r.adverse[side], stop),
     liquidation: liquidation === null ? null : touchChance(r.adverse[side], liquidation),
   }));
-  // Short charts have seen only a few releases, so their chances are rougher then.
-  const span = data.ranges[data.ranges.length - 1].candles * INTERVAL_MS[tf];
-  const rough = tf !== "1h" && RELEASES.some((r) => r.time >= data.asOf && r.time < data.asOf + span);
+  // The history holds only a few releases, so the chances are rougher then.
+  const span = Math.max(...HOLD.hours) * INTERVAL_MS["1h"];
+  const rough = RELEASES.some((r) => r.time >= data.asOf && r.time < data.asOf + span);
   const tight = rows.find((r) => r.stop !== null && r.stop >= 0.5);
   return (
     <div>
@@ -128,8 +126,12 @@ export function RiskPanel({
     setTarget(drawn.target.toFixed(drawn.decimals));
     setStop(drawn.stop.toFixed(drawn.decimals));
   }
-  const [saved, setSaved] = useState<{ key: string; error: string | null } | null>(null);
+  const [saved, setSaved] = useState<{ key: string; id: string | null; error: string | null } | null>(null);
   const key = [side, entry, target, stop].join("|");
+  const trades = useStore(journal);
+  // Removed again, here or in the journal: the button works once more.
+  const kept = !!saved?.id && trades.some((t) => t.id === saved.id);
+  const done = kept && saved?.key === key;
   // The real rate needs an account. Small coins have higher rates, so assume more for them.
   const [mmr, setMmr] = useState(["BTC", "ETH"].includes(coin.base) ? "0.5" : "1.5");
 
@@ -144,9 +146,12 @@ export function RiskPanel({
   });
 
   const save = () => {
-    const missing = !(entryPrice > 0 && +target > 0 && +stop > 0);
+    const missing = [!(entryPrice > 0) && "giriş", !(+target > 0) && "hedef", !(+stop > 0) && "stop"].filter(Boolean);
     const position = { side, entry: entryPrice, target: +target, stop: +stop, tools: drawn?.tools, lines: drawn?.lines };
-    setSaved({ key, error: missing ? "Günlük için giriş, hedef ve stop gerekli." : addPosition(coin, { ...position, leverage: +leverage || undefined, tf }) });
+    const added = missing.length
+      ? `Günlüğe eklenmedi. Eksik fiyat: ${missing.join(", ")}.`
+      : addPosition(coin, { ...position, leverage: +leverage || undefined, tf, entered: true });
+    setSaved(typeof added === "string" ? { key, id: null, error: added } : { key, id: added.id, error: null });
   };
 
   const warning = !result
@@ -174,11 +179,11 @@ export function RiskPanel({
           <p>
             Değme ihtimali, coinin geçmişinde fiyatın bu sürelerde ters yönde ne kadar gittiğinden hesaplanır ve şu anki
             hareketliliğe göre ayarlanır. Pozisyon şimdi açılıyor sayılır. Hangi yönün kazanacağını söylemez. Günün saati ve hafta
-            sonu da hesaba katılır. Aynı süre için 15m ve 1h biraz farklı sayı verebilir.
+            sonu da hesaba katılır. Süreler grafiğin zaman diliminden bağımsızdır.
           </p>
           <p>
-            Son 90 günün sınavında söylenen ihtimalle gerçekleşen en fazla 5 puan ayrıştı. 5m ve 15m’de ABD verisi açıklanırken
-            fark daha büyük oldu. Çok düşük ihtimaller, ani çöküşlerde olduğundan küçük görünebilir. Binance likidasyonda mark
+            8 coinin son bir yılında sınandı: söylenen ihtimalle gerçekleşen en fazla 2 puan ayrıştı. ABD verisi açıklanırken
+            fark daha büyük olabilir. Çok düşük ihtimaller, ani çöküşlerde olduğundan küçük görünebilir. Binance likidasyonda mark
             fiyatı kullanır, bu tahmin son fiyatı kullanır.
           </p>
         </Info>
@@ -248,7 +253,6 @@ export function RiskPanel({
         {result && !result.impossible && !result.stopOnWrongSide && (
           <TouchChances
             coin={coin}
-            tf={tf}
             side={side}
             stop={stop === "" || result.stopBeyondLiquidation ? null : Math.abs(+stop / entryPrice - 1)}
             liquidation={result.liquidation > 0 ? result.liquidationDistance : null}
@@ -263,17 +267,21 @@ export function RiskPanel({
         <div>
           <button
             onClick={save}
-            disabled={saved?.key === key && !saved.error}
-            className="btn w-full bg-accent/20 text-accent disabled:opacity-60"
+            disabled={done}
+            className={`btn w-full transition active:scale-[0.98] disabled:opacity-100 ${done ? "bg-up/20 text-up hover:bg-up/20" : "bg-accent/20 text-accent"}`}
           >
-            {saved?.key === key && !saved.error ? "✓ Günlükte" : "Günlüğe ekle"}
+            {done ? "✓ Günlüğe eklendi" : "Günlüğe ekle"}
           </button>
           {saved?.key === key && saved.error ? (
-            <p role="alert" className="mt-1 text-sm text-warn">
+            <p role="alert" className="mt-2 rounded bg-warn/15 p-2 text-sm text-warn">
               {saved.error}
             </p>
+          ) : kept && saved?.id ? (
+            <div className="mt-2">
+              <SavedTrade id={saved.id} />
+            </div>
           ) : (
-            <p className="mt-1 text-xs text-muted">İşlem açmaz. Sonucu site izler.</p>
+            <p className="mt-1 text-xs text-muted">Yazdığın girişten işleme girmiş sayılırsın, sonucu site izler. Binance’te işlem açmaz.</p>
           )}
         </div>
       </div>

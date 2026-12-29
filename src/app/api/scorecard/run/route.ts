@@ -2,7 +2,7 @@ import { runRecord } from "@/lib/serverRecord";
 
 export const maxDuration = 300;
 
-/** Called every hour by the database. Open to anyone, but it works only once per four hours. */
+/** Called every hour by the database. Open to anyone, but estimates are made only once per four hours. */
 export async function POST() {
   try {
     const result = await runRecord();

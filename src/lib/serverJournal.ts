@@ -4,6 +4,8 @@ import { db, PAGE } from "./supabase";
 
 /** Limits that keep the free database from filling up. */
 const MOST = { perCode: PAGE, all: 50_000, followed: 100 };
+/** A trade looked at this recently is left alone, so extra calls of the open address cost next to nothing. */
+const REST_MS = 10 * 60_000;
 
 interface Row {
   id: string;
@@ -62,8 +64,9 @@ export async function syncTrades(code: string, trades: Trade[], removed: string[
 export async function followTrades(): Promise<{ followed: number; errors: string[] }> {
   const errors: string[] = [];
   let followed = 0;
+  const before = new Date(Date.now() - REST_MS).toISOString();
   const open = (await (
-    await db(`trades?select=code,id,data,updated_at&done=is.false&order=updated_at&limit=${MOST.followed}`)
+    await db(`trades?select=code,id,data,updated_at&done=is.false&updated_at=lt.${before}&order=updated_at&limit=${MOST.followed}`)
   ).json()) as { code: string; id: string; data: Trade; updated_at: string }[];
   for (const r of open) {
     const t = r.data;

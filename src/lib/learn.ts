@@ -1,8 +1,8 @@
-import { LEARN, TAKER_FEE } from "@/config/analysis";
+import { HOLD, LEARN, TAKER_FEE } from "@/config/analysis";
 import { forecast, type Forecast } from "./forecast";
 import { atr, ema, macd, rsi, sma } from "./indicators";
 import { adverseMoves } from "./touch";
-import type { Candle, Side } from "./types";
+import { INTERVAL_MS, type Candle, type Side } from "./types";
 import { rangeVolatility, volatility, VOLATILITY_WARMUP } from "./volatility";
 
 /**
@@ -51,6 +51,8 @@ export interface Learned {
   samples: number;
   plans: Record<Side, Plan>;
   ranges: Range[];
+  /** Worst moves within the usual holding times; only learned from HOLD.tf candles. */
+  hold: { hours: number; adverse: Record<Side, number[]> }[];
   forecast: Forecast | null;
 }
 
@@ -253,6 +255,16 @@ export function learn(candles: Candle[]): Learned | null {
     };
   });
 
+  const step = INTERVAL_MS[HOLD.tf];
+  const hold =
+    candles[0].closeTime + 1 - candles[0].time === step
+      ? HOLD.hours.map((hours) => {
+          const h = (hours * INTERVAL_MS["1h"]) / step;
+          const known = ranges.find((r) => r.candles === h);
+          return { hours, adverse: known?.adverse ?? adverseMoves(candles, h, touchSize(h, last)) };
+        })
+      : [];
+
   return {
     asOf: candles[last].closeTime + 1,
     from: candles[usable[0]].time,
@@ -260,6 +272,7 @@ export function learn(candles: Candle[]): Learned | null {
     samples: usable.length,
     plans: { long: plan("long"), short: plan("short") },
     ranges,
+    hold,
     forecast: forecast(candles),
   };
 }

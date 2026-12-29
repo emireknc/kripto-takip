@@ -69,12 +69,15 @@ async function each<T>(items: readonly T[], work: (item: T) => Promise<void>): P
   return errors;
 }
 
-/** Checks finished estimates and writes new ones, at most once per four-hour slot. */
+/** The journal is separate: a problem there does not undo the record. */
+const follow = () => followTrades().catch((e) => ({ followed: 0, errors: [String(e)] }));
+
+/** Follows the journal's open trades on every call; checks and writes estimates at most once per four-hour slot. */
 export async function runRecord() {
   const slot = Math.floor(Date.now() / SERVER_RECORD.everyMs);
   // Changing the row and looking at it is one step, so two calls cannot both win.
   const claimed = await (await db(`runs?id=eq.1&slot=lt.${slot}`, "PATCH", { slot }, "return=representation")).json();
-  if (!claimed.length) return { skipped: true };
+  if (!claimed.length) return { skipped: true, ...(await follow()) };
 
   const { tf, coins } = SERVER_RECORD;
   let settled = 0;
@@ -122,7 +125,6 @@ export async function runRecord() {
   }
   // Nothing worked: let the next hourly call try again.
   if (failed === coins.length) await db("runs?id=eq.1", "PATCH", { slot: slot - 1 });
-  // The journal is separate: a problem there does not undo the record.
-  const trades = await followTrades().catch((e) => ({ followed: 0, errors: [String(e)] }));
+  const trades = await follow();
   return { settled, written, followed: trades.followed, errors: [...errors, ...trades.errors] };
 }

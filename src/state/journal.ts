@@ -3,7 +3,7 @@ import { serverNow } from "@/lib/binance/api";
 import type { Drawing } from "@/lib/drawings";
 import { follow } from "@/lib/follow";
 import { price } from "@/lib/format";
-import { isDone, newer, problem, resultR, UUID, type Context, type Line, type Trade } from "@/lib/journal";
+import { alreadyOver, isDone, isFollowed, newer, problem, resultR, UUID, type Context, type Line, type Trade } from "@/lib/journal";
 import { liquidationZones } from "@/lib/liquidation";
 import { summarizeDay } from "@/lib/news/digest";
 import { createPersistentStore, createStore } from "@/lib/store";
@@ -23,11 +23,14 @@ export const journalCode = createPersistentStore<string | null>("journalCode.v1"
 /** Deleted here, not yet deleted on the server. */
 const removed = createPersistentStore<string[]>("journalRemoved.v1", [], (raw) => (Array.isArray(raw) ? raw : []));
 export const syncFailed = createStore(false);
+/** Ids of the trades the server is known to have. */
+export const onServer = createStore<ReadonlySet<string>>(new Set());
 
 export function connectJournal(code: string | null) {
   if (code === journalCode.get()) return;
   removed.set([]);
   journalCode.set(code);
+  onServer.set(new Set());
   syncFailed.set(false);
   void sync();
 }
@@ -66,6 +69,7 @@ async function sync() {
       const extra = p.filter((t) => !known.has(t.id));
       return [...extra, ...merged].filter((t) => !hidden.has(t.id)).sort((a, b) => b.added - a.added);
     });
+    onServer.set(new Set(list.map((t) => t.id)));
     syncFailed.set(false);
   } catch {
     syncFailed.set(true);
@@ -79,7 +83,7 @@ async function sync() {
 }
 
 /** Writes a long or short box down. Returns a message when it cannot. */
-export function addTrade(coin: Coin, d: Drawing): string | null {
+export function addTrade(coin: Coin, d: Drawing): Trade | string {
   if (d.tool !== "long" && d.tool !== "short") return "Bu çizim bir pozisyon değil.";
   const [entry, target, stop] = d.points.map((p) => p.p);
   return addPosition(coin, { side: d.tool, entry, target, stop });
@@ -95,6 +99,8 @@ export interface Position {
   lines?: Line[];
   leverage?: number;
   tf?: AnalysisTimeframe;
+  /** The visitor is already in at `entry`; otherwise the price has to reach it first. */
+  entered?: boolean;
 }
 
 /** The densest estimated liquidation zones on each side at this moment. */
@@ -111,17 +117,20 @@ function densestZones(coin: Coin, tf: AnalysisTimeframe): Context["zones"] {
 }
 
 /** Writes a position down. Returns a message when it cannot. */
-export function addPosition(coin: Coin, position: Position): string | null {
-  const { side, entry, target, stop, tools, lines, leverage, tf = "15m" } = position;
+export function addPosition(coin: Coin, position: Position): Trade | string {
+  const { side, entry, target, stop, tools, lines, leverage, tf = "15m", entered } = position;
   const wrong = problem(side, entry, target, stop);
   if (wrong) return wrong;
+  if (isFollowed(journal.get(), { coinId: coin.id, side, entry, target, stop })) return "Bu işlem zaten günlükte ve izleniyor.";
   const now = serverNow();
   const score = analyses.get()[analysisKey(coin.id, "15m")]?.data?.score;
   const items = news.get().data?.items;
   const about = items && summarizeDay(items, now, [coin.base]).coins[0];
   const last = getTicker(coin.id)?.price;
-  // At the market: already in. Otherwise the price has to reach the entry first.
-  const inNow = last !== undefined && Math.abs(last / entry - 1) < 0.001;
+  const over = entered && last !== undefined ? alreadyOver(side, target, stop, last) : null;
+  if (over) return `Günlüğe eklenmedi. ${over}`;
+  // At the market counts as in, too.
+  const inNow = entered || (last !== undefined && Math.abs(last / entry - 1) < 0.001);
   const trade: Trade = {
     id: crypto.randomUUID(),
     coinId: coin.id,
@@ -144,7 +153,7 @@ export function addPosition(coin: Coin, position: Position): string | null {
   };
   journal.set((p) => [trade, ...p]);
   void sync();
-  return null;
+  return trade;
 }
 
 export function removeTrade(id: string) {

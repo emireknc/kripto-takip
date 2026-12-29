@@ -78,6 +78,13 @@ export interface Trade {
 
 export const isDone = (t: Trade) => t.status !== "waiting" && t.status !== "open";
 
+/** Whether the same position is already being followed. */
+export const isFollowed = (trades: Trade[], p: Pick<Trade, "coinId" | "side" | "entry" | "target" | "stop">) =>
+  trades.some(
+    (t) =>
+      !isDone(t) && t.coinId === p.coinId && t.side === p.side && t.entry === p.entry && t.target === p.target && t.stop === p.stop,
+  );
+
 export const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /** The further version of the same trade; `a` when they are equal. */
@@ -129,6 +136,17 @@ export function problem(side: Side, entry: number, target: number, stop: number)
   const dir = side === "long" ? 1 : -1;
   if (dir * (target - entry) <= 0) return "Hedef, girişin yanlış tarafında.";
   if (dir * (entry - stop) <= 0) return "Stop, girişin yanlış tarafında.";
+  return null;
+}
+
+/**
+ * Why a position cannot count as open now, in Turkish; null when it can. With the
+ * price already past the target or the stop it would end at once, with a false result.
+ */
+export function alreadyOver(side: Side, target: number, stop: number, last: number): string | null {
+  const dir = side === "long" ? 1 : -1;
+  if (dir * (last - target) >= 0) return "Fiyat hedefi zaten geçmiş, bu işlem açık sayılamaz. Fiyatları kontrol et.";
+  if (dir * (last - stop) <= 0) return "Fiyat stopu zaten geçmiş, bu işlem açık sayılamaz. Fiyatları kontrol et.";
   return null;
 }
 

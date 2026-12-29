@@ -85,6 +85,12 @@ export const LEARN = {
 } as const;
 
 /**
+ * Spans of the risk calculator's touch chances, for trades held an hour or a few.
+ * Always learned from 15m candles, whatever the chart shows; the exam is in README.md.
+ */
+export const HOLD = { tf: "15m", hours: [1, 2, 4] } as const;
+
+/**
  * Forecast paths from similar moments in the coin's past. Settings were chosen on
  * 2026-12-24 on an older period; none of them could tell the direction.
  */

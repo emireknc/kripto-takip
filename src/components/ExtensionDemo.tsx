@@ -144,7 +144,7 @@ const TEXT: ReactNode[] = [
     <p>Kaybettiklerini de ekle. Yalnızca kazandıklarını eklersen site yanlış şey öğrenir.</p>
   </div>,
   <div key="3" className="space-y-2">
-    <p>Bilgisayarı kapatsan da site fiyatı izler. Hedefe mi, stopa mı önce geldiğini birkaç saat içinde kendisi yazar.</p>
+    <p>Bilgisayarı kapatsan da site fiyatı izler. Hedefe mi, stopa mı önce geldiğini yaklaşık bir saat içinde kendisi yazar.</p>
     <Box>
       <p className="flex justify-between">
         <span>
