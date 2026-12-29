@@ -31,7 +31,7 @@ Only what the repo does not say. Read `README.md` first: it covers the code map,
 - The brother's trades can teach which of *his* trades do well. They do not improve market direction or the touch chances. First summary at 10 results, habits around 50-100, a personal model at a few hundred at the earliest, with no guarantee. He was asked to save every trade he really opens, losers too, and to set his own leverage in the panel (starts at 10x).
 
 ## State
-- Live: https://kripto-takip-sable.vercel.app (`/eklenti` install, `/eklenti/demo`, `/eklenti/gizlilik`). Code: https://github.com/emireknc/kripto-takip, **public**, `main` is at `283cf52`; 1.3.1 is on `claude/bold-fermi-14f9k7`, not merged or deployed yet.
+- Live: https://kripto-takip-sable.vercel.app (`/eklenti` install, `/eklenti/demo`, `/eklenti/gizlilik`). Code: https://github.com/emireknc/kripto-takip, **public**. Since 29 December `main` holds extension 1.3.1 and the learned model. To see whether the site has them too, look for 1.3.1 on `/eklenti` and for an answer from `/api/shadow`.
 - The hourly database job works: 248 of 280 live-record estimates had settled by 28 December. The user was advised to leave the model alone until about 7 January while this record fills.
 - Extension 1.3.0 is published. The user installed an earlier version for real and it worked. 1.3.0 was run only as code pasted into the real CoinGlass page: panel and button work.
 - 1.3.1 keeps the panel open when the drawing cannot be read for a moment; before, it closed and reloaded. Checked as an unpacked install in Chromium with a stand-in for the CoinGlass page, as were the "unreadable" and old `/tv` messages.
@@ -40,7 +40,7 @@ Only what the repo does not say. Read `README.md` first: it covers the code map,
 
 ## Traps
 - **This computer's network blocked Binance on 28 December** (TLS reset, also Bybit and OKX), so the panel said "Binance'e ulaşılamadı". It is not a bug. I did not build a way around the block; that is the user's decision.
-- **Deploying:** GitHub is not connected to Vercel, so a push does not publish. Vercel rejects commits written with the GitHub private address used in this repo. Deploy from a temporary worktree:
+- **Deploying:** on 29 December the user said they connected the repository to Vercel, so that a push to `main` publishes the site. Vercel rejects commits written with the GitHub private address in the older history; since 28 December new commits carry the address the user chose. If a push does not publish, deploy from a temporary worktree:
   1. `git worktree add --detach <temp> main`, and copy `.vercel` into it.
   2. Amend the commit there with author and committer set to the address from `git log -1 --format=%ae refs/backup/before-noreply`. Never push that commit.
   3. Run `vercel deploy --prod --yes < /dev/null`. The CLI is not on PATH: `$(npm config get cache)/_npx/69f9afb961c37556/node_modules/@vercel/vc-native-win32-x64/bin/vercel.exe`.
