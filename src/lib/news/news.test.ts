@@ -9,6 +9,8 @@ describe("coin matching", () => {
     expect(mentions("BTC", "Bitcoin slips below $45,000")).toBe(true);
     expect(mentions("BTC", "Why BTC is falling")).toBe(true);
     expect(mentions("1000PEPE", "PEPE leads memecoins")).toBe(true);
+    expect(mentions("VVV", "Venice’s AI token, VVV, extends gains")).toBe(true);
+    expect(mentions("ONE", "ONE more thing about the token")).toBe(false);
     expect(mentions("SOL", "Solana ETF approved")).toBe(true);
   });
   it("avoids ordinary words and short symbols", () => {

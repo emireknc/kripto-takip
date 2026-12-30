@@ -70,7 +70,7 @@ describe("marks under the chart", () => {
   });
   it("tells general news from news about one coin", () => {
     const n = (title: string, impact?: 1 | 2 | 3): NewsItem => ({ title, summary: "", source: "s", url: title, time: 1, sentiment: "up", ...(impact && { ai: { title: "t", reason: "r", impact } }) });
-    expect([n("Fed officials see more rate hikes"), n("Big ruling", 3), n("Solana upgrade", 2), n("Fed fan opinion", 1), n("Solana news")].map(isGeneral)).toEqual([true, true, false, false, false]);
+    expect([n("Fed officials see more rate hikes"), n("Big ruling", 3), n("Solana upgrade", 2), n("Fed fan opinion", 1), n("Solana news"), n("CFTC faces Jan. 5 deadline", 2), n("CFTC chair speaks")].map(isGeneral)).toEqual([true, true, false, false, false, true, false]);
   });
 });
 

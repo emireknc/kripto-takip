@@ -44,8 +44,8 @@ function pattern(base: string): RegExp {
   if (re) return re;
   const symbol = base.replace(/^(1000000|1000|1M)(?=\D)/, "");
   const s = escape(symbol);
-  // Unambiguous forms: $ONE, (ONE), ONE/USDT, ONEUSDT.
-  const parts = [`\\$${s}(?![\\w])`, `\\(${s}\\)`, `(?<!\\w)${s}(?:/|-)?USDT?(?!\\w)`];
+  // Unambiguous forms: $ONE, (ONE), ONE/USDT, ONEUSDT, "token, ONE", "ONE token".
+  const parts = [`\\$${s}(?![\\w])`, `\\(${s}\\)`, `(?<!\\w)${s}(?:/|-)?USDT?(?!\\w)`, `\\b(?:token|coin),? ${s}(?!\\w)`, `(?<![\\w$])${s} (?:token|coin)\\b`];
   const known = NAMES[symbol];
   if (known) {
     // "Bitcoin" must not match inside "Bitcoin Cash", nor "Ethereum" in "Ethereum Classic".
