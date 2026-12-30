@@ -2,6 +2,9 @@
   "name": "kripto-takip",
   "version": "0.1.0",
   "private": true,
+  "description": "Shows the risk of a trade drawn on a CoinGlass chart, beside the chart",
+  "license": "MIT",
+  "repository": "github:emireknc/kripto-takip",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

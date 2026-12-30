@@ -1,0 +1,9 @@
+name: Idea or other problem
+description: Something that is missing, wrong or unclear
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What would help you, or what went wrong?
+      description: Never post your journal link; whoever has it can change your journal.
+    validations: { required: true }
