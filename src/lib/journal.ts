@@ -18,7 +18,7 @@ export interface Context {
   zones?: { price: number; long: number; short: number }[];
 }
 
-export const MOST_LINES = { lines: 20, points: 10 };
+const MOST_LINES = { lines: 20, points: 10 };
 
 const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 

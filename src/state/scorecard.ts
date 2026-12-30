@@ -9,11 +9,11 @@ import type { Coin } from "@/lib/types";
 import { coins } from "./market";
 
 /** Oldest estimates are dropped beyond this, to spare the browser's storage. */
-export const KEEP = 2000;
+const KEEP = 2000;
 const DAY = 86_400_000;
 
 /** What this browser wrote down itself, newest first. */
-export const scorecard = createPersistentStore<Estimate[]>("scorecard.v1", [], (raw) => (Array.isArray(raw) ? raw : []));
+const scorecard = createPersistentStore<Estimate[]>("scorecard.v1", [], (raw) => (Array.isArray(raw) ? raw : []));
 
 /** Freezes what the site says now, so that it can be checked later. */
 export function writeDown(coin: Coin, tf: AnalysisTimeframe, learned: Learned) {

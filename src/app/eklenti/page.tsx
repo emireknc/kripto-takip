@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { Panel } from "@/components/ui";
+import card from "./kart.png";
 import manifest from "../../../extension/manifest.json";
 
 export const metadata: Metadata = { title: "CoinGlass eklentisi" };
@@ -22,7 +24,7 @@ const STEPS = [
     <a href="https://www.coinglass.com/legend" target="_blank" rel="noopener" className="text-accent underline">
       CoinGlass Legend
     </a>
-    ’ı aç, açıksa F5 ile yenile. Sağ altta “Kripto Takip” düğmesi çıkar, kurulum tamamdır. Soldaki araçlardan Long Position’ı seç, grafikte bir yere tıkla; imlecin yanında küçük bir kart açılır.
+    ’ı aç, açıksa F5 ile yenile. Sağdaki coin kutusunda “Kripto Takip” düğmesi çıkar, kurulum tamamdır. Soldaki araçlardan Long Position’ı seç, grafikte bir yere tıkla; imlecin yanında küçük bir kart açılır.
   </>,
 ];
 
@@ -32,12 +34,19 @@ export default function Page() {
       <h1 className="text-lg font-bold">CoinGlass eklentisi</h1>
       <p>
         CoinGlass’ta Long veya Short kutusu çizdiğinde imlecin yanında küçük bir kart açar: 1, 2 ve 4 saatte stopa değme ihtimali
-        (tahmini) ve tek tıkla “Günlüğe ekle”. Likidasyon bölgeleri, haberler ve günlük büyük panelde durur. Bilgisayarda Opera, Chrome, Edge ve Brave gibi Chromium tarayıcılar içindir; Firefox’ta, Safari’de ve telefonda çalışmaz.
+        (tahmini), stopta kaybın, hedefte kazancın ve tek tıkla “Günlüğe ekle”. Likidasyon bölgeleri, haberler ve günlük büyük panelde durur. Bilgisayarda Opera, Chrome, Edge ve Brave gibi Chromium tarayıcılar içindir; Firefox’ta, Safari’de ve telefonda çalışmaz.
       </p>
       <p>
         <Link href="/eklenti/demo" className="text-accent underline">
           Nasıl çalıştığını adım adım gör
         </Link>
+      </p>
+      <Image src={card} alt="CoinGlass grafiğinde çizilen Long kutusu ve yanında açılan Kripto Takip kartı" className="rounded-lg border border-line" priority />
+      <p className="text-sm text-muted">
+        Eklenti Türkçe ve İngilizce konuşur; dili panelin üstünden değiştirirsin.{" "}
+        <a href="#english" className="text-accent underline" lang="en">
+          Installation in English
+        </a>
       </p>
       <Panel title="Kurulum">
         <ol className="list-decimal space-y-3 p-3 pl-9">
@@ -97,6 +106,39 @@ export default function Page() {
           </li>
         </ul>
       </Panel>
+      <div id="english" lang="en">
+        <Panel title="Installation in English">
+          <ol className="list-decimal space-y-3 p-3 pl-9">
+            <li>
+              <a href="/kripto-takip-eklenti.zip" download className="text-accent underline">
+                Download the extension
+              </a>{" "}
+              and unpack the folder <strong>kripto-takip</strong> to a place where you will keep it.
+            </li>
+            <li>
+              Open <code>edge://extensions</code>, <code>chrome://extensions</code> or <code>opera://extensions</code> and turn on
+              developer mode.
+            </li>
+            <li>
+              Press “Load unpacked” and choose the folder <strong>kripto-takip</strong>.
+            </li>
+            <li>
+              Open{" "}
+              <a href="https://www.coinglass.com/legend" target="_blank" rel="noopener" className="text-accent underline">
+                CoinGlass Legend
+              </a>
+              , or reload it. Draw a Long or Short box: a small card opens beside it.
+            </li>
+          </ol>
+          <p className="px-3 pb-3 text-sm text-muted">
+            It shows an estimated risk, never a direction, places no orders and is not affiliated with CoinGlass or Binance. This is
+            not investment advice.{" "}
+            <Link href="/eklenti/gizlilik" className="text-accent underline">
+              Privacy notice
+            </Link>
+          </p>
+        </Panel>
+      </div>
     </div>
   );
 }

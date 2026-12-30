@@ -20,7 +20,7 @@ export default function Page() {
             yazılır. Adın, e-postan veya hesabın bu kayda eklenmez.
           </li>
           <li>
-            <strong>Listen ve seçimlerin:</strong> Listene eklediğin coinler ve hangi coinleri görmek istediğin yalnızca tarayıcında durur.
+            <strong>Listen ve seçimlerin:</strong> Listene eklediğin coinler, hangi coinleri görmek istediğin ve seçtiğin dil yalnızca tarayıcında durur.
             Haberlerini getirmek için coinlerin adı sunucumuza sorulur, kaydedilmez. Eğitimin sonunda bir istek yazarsan yalnızca o
             yazı sunucumuza kaydedilir.
           </li>
@@ -48,12 +48,12 @@ export default function Page() {
             risk in the panel.
           </li>
           <li>
-            <strong>Stores:</strong> only when you press the save button (“Günlüğe ekle”), that trade: coin, side, entry, target, stop,
-            leverage, time, timeframe, the type and position of your other drawings, and the site’s score, news mood and estimated
+            <strong>Stores:</strong> only when you press “Add to journal”, that trade: coin, side, entry, target, stop,
+            the exit price you type, leverage, estimated liquidation price, time, timeframe, the type and position of your other drawings, and the site’s score, news mood and estimated
             liquidation zones at that moment. It is stored on our server under a random code, without your name, email or account.
           </li>
           <li>
-            <strong>Your list and choices</strong> stay in your browser. To fetch news, the names of those coins are asked from our
+            <strong>Your list, choices and language</strong> stay in your browser. To fetch news, the names of those coins are asked from our
             server and not stored. If you type a wish at the end of the guide, only that text is stored on our server.
           </li>
           <li>
@@ -61,7 +61,7 @@ export default function Page() {
             is not sold or used for advertising.
           </li>
           <li>
-            <strong>Deleting:</strong> “Sil” in the journal erases the trade’s contents from the server. Only its random number stays, so
+            <strong>Deleting:</strong> “Delete” in the journal erases the trade’s contents from the server. Only its random number stays, so
             that the trade does not come back.
           </li>
           <li>

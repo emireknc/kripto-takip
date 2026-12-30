@@ -306,7 +306,7 @@ export function shapes(d: Drawing, view: View): Shape[] {
 export const LABEL = { font: 12, line: 15, pad: 3 };
 
 /** Approximate box; close enough for hit testing without a canvas. */
-export function labelBox(s: Extract<Shape, { kind: "label" }>) {
+function labelBox(s: Extract<Shape, { kind: "label" }>) {
   const w = Math.max(...s.lines.map((l) => l.length)) * LABEL.font * 0.56 + LABEL.pad * 2;
   const x = s.align === "center" ? s.at.x - w / 2 : s.at.x;
   return { x, y: s.at.y, w, h: s.lines.length * LABEL.line + LABEL.pad };

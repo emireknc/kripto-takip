@@ -1,7 +1,7 @@
 import { createPersistentStore } from "@/lib/store";
 import type { Visit } from "@/lib/suggest";
 
-export const DEFAULT_WATCHLIST = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"];
+const DEFAULT_WATCHLIST = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"];
 
 export const watchlist = createPersistentStore<string[]>("watchlist.v1", DEFAULT_WATCHLIST, (raw) =>
   Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string") : DEFAULT_WATCHLIST,

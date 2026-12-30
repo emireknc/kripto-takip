@@ -1,6 +1,6 @@
 import { say } from "../lang";
 
-export class DataError extends Error {}
+class DataError extends Error {}
 
 const MAX_PARALLEL = 6;
 let active = 0;

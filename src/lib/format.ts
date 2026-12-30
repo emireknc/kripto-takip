@@ -4,7 +4,7 @@ import { language, say } from "./lang";
 export const price = (v: number, decimals: number) =>
   `$${v.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
 
-export const signed = (v: number, digits = 2) => `${v > 0 ? "+" : ""}${v.toFixed(digits)}`;
+const signed = (v: number, digits = 2) => `${v > 0 ? "+" : ""}${v.toFixed(digits)}`;
 export const percent = (v: number, digits = 2) => `${signed(v, digits)}%`;
 
 export function usd(v: number): string {

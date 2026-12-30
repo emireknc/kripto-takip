@@ -56,7 +56,7 @@ export function parseLabels(raw: unknown, items: RawNews[]): Map<string, Label> 
       impact,
       title,
       reason: line(x.reason, 240),
-      ...(reasonEn && { reasonEn }),
+      reasonEn,
       ...(when && { when }),
     });
   }
@@ -121,8 +121,8 @@ export async function labelNews(news: RawNews[]): Promise<{ items: NewsItem[]; p
         pending.push(raw);
         return { ...item, sentiment: await analyzeSentiment(item) };
       }
-      // Labelled before such news was kept whole: ask once more.
-      if (label.when && !label.news) pending.push(raw);
+      // Labelled before such news was kept whole, or before the reason was also in English: ask once more.
+      if ((label.when && !label.news) || label.reasonEn === undefined) pending.push(raw);
       return withLabel(item, label);
     }),
   );
