@@ -1,5 +1,6 @@
 import type { AnalysisTimeframe } from "./analysis";
 import { parseLines, UUID, type Line } from "./journal";
+import type { Lang } from "./lang";
 import { WANTS, type Want } from "./scan";
 import type { Coin, Side } from "./types";
 
@@ -29,6 +30,8 @@ export interface ChartState {
   list: string[] | null;
   /** Which coins they want suggested. */
   wants: Want[];
+  /** Turkish for copies that do not send it. */
+  lang: Lang;
 }
 
 const text = (v: unknown) => (typeof v === "string" ? v.slice(0, 40) : "");
@@ -59,6 +62,7 @@ export function parseState(raw: unknown): ChartState | null {
     symbol: text(s.symbol),
     base: text(s.base),
     interval: text(s.interval),
+    lang: s.lang === "en" ? "en" : "tr",
     position: good ? { side: p.side, entry: p.entry, target: p.target, stop: p.stop } : null,
     tools: Array.isArray(s.tools) ? s.tools.filter((t): t is string => typeof t === "string" && /^\w{1,40}$/.test(t)) : [],
     lines: parseLines(s.lines),

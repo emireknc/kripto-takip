@@ -1,3 +1,4 @@
+import { language, say } from "./lang";
 import { TAKER_FEE } from "@/config/analysis";
 import type { Sentiment } from "./news/types";
 import type { Candle, Direction, Market, Side } from "./types";
@@ -139,31 +140,31 @@ export function parseTrade(raw: unknown): Trade | null {
   };
 }
 
-/** Why a trade cannot be written down, in Turkish; null when it is fine. */
+/** Why a trade cannot be written down; null when it is fine. */
 export function problem(side: Side, entry: number, target: number, stop: number): string | null {
   const dir = side === "long" ? 1 : -1;
-  if (dir * (target - entry) <= 0) return "Hedef, girişin yanlış tarafında.";
-  if (dir * (entry - stop) <= 0) return "Stop, girişin yanlış tarafında.";
+  if (dir * (target - entry) <= 0) return say("Hedef, girişin yanlış tarafında.", "The target is on the wrong side of the entry.");
+  if (dir * (entry - stop) <= 0) return say("Stop, girişin yanlış tarafında.", "The stop is on the wrong side of the entry.");
   return null;
 }
 
 /**
- * Why a position cannot count as open now, in Turkish; null when it can. With the
+ * Why a position cannot count as open now; null when it can. With the
  * price already past the target or the stop it would end at once, with a false result.
  */
 export function alreadyOver(side: Side, target: number, stop: number, last: number, liquidation?: number): string | null {
   const dir = side === "long" ? 1 : -1;
-  if (dir * (last - target) >= 0) return "Fiyat hedefi zaten geçmiş, bu işlem açık sayılamaz. Fiyatları kontrol et.";
+  if (dir * (last - target) >= 0) return say("Fiyat hedefi zaten geçmiş, bu işlem açık sayılamaz. Fiyatları kontrol et.", "The price is already past the target, so this trade cannot count as open. Check the prices.");
   if (liquidation !== undefined && dir * (last - liquidation) <= 0)
-    return "Fiyat tahmini likidasyonu zaten geçmiş, bu işlem açık sayılamaz. Fiyatları ve kaldıracı kontrol et.";
-  if (dir * (last - stop) <= 0) return "Fiyat stopu zaten geçmiş, bu işlem açık sayılamaz. Fiyatları kontrol et.";
+    return say("Fiyat tahmini likidasyonu zaten geçmiş, bu işlem açık sayılamaz. Fiyatları ve kaldıracı kontrol et.", "The price is already past the estimated liquidation, so this trade cannot count as open. Check the prices and the leverage.");
+  if (dir * (last - stop) <= 0) return say("Fiyat stopu zaten geçmiş, bu işlem açık sayılamaz. Fiyatları kontrol et.", "The price is already past the stop, so this trade cannot count as open. Check the prices.");
   return null;
 }
 
-/** Why a typed exit price cannot be right, in Turkish; null when it can. */
+/** Why a typed exit price cannot be right; null when it can. */
 export function wrongExit(entry: number, exit: number): string | null {
-  if (!(exit > 0)) return "Çıkış fiyatını yaz.";
-  return exit > entry * 2 || exit < entry / 2 ? "Bu fiyat girişten çok uzak, kontrol et." : null;
+  if (!(exit > 0)) return say("Çıkış fiyatını yaz.", "Type the exit price.");
+  return exit > entry * 2 || exit < entry / 2 ? say("Bu fiyat girişten çok uzak, kontrol et.", "This price is very far from the entry, check it.") : null;
 }
 
 /** Where the position ends at a loss: the stop, or the liquidation when that comes first. */
@@ -198,6 +199,17 @@ export function resultR(t: Trade, exit = t.exit): number | null {
   return (dir * (exit - t.entry) - TAKER_FEE * (t.entry + exit)) / Math.abs(t.entry - lossAt(t));
 }
 
+/** The trades as a table for a spreadsheet, newest first as given. */
+export function toCsv(trades: Trade[]): string {
+  const time = (ms?: number) => (ms !== undefined ? new Date(ms).toISOString().slice(0, 16).replace("T", " ") : "");
+  const rows = trades.map((t) => [
+    ...[time(t.added), t.base, t.side, t.status, t.entry, t.target, t.stop, t.liquidation ?? "", t.exit ?? "", time(t.closed)],
+    isDone(t) ? (resultR(t)?.toFixed(2) ?? "") : "",
+  ]);
+  const head = ["added (UTC)", "coin", "side", "status", "entry", "target", "stop", "liquidation", "exit", "closed (UTC)", "result (R)"];
+  return [head, ...rows].map((row) => row.join(",")).join("\r\n") + "\r\n";
+}
+
 export interface Group {
   label: string;
   trades: number;
@@ -214,19 +226,25 @@ export interface Lessons {
 /** Groups need this many results before anything is said about them. */
 export const ENOUGH = { total: 10, group: 5, habit: 10 };
 
-/** Turkish names of common CoinGlass drawings; others are not reported. */
-const TOOLS: Record<string, string> = {
-  trendLine: "Trend çizgisi",
-  horizontalLine: "Yatay çizgi",
-  horizontalRay: "Yatay ışın",
-  parallelChannel: "Paralel kanal",
-  fibRetracement: "Fibonacci",
-  rectangle: "Dikdörtgen",
+/** Turkish and English names of common CoinGlass drawings; others are not reported. */
+const TOOLS: Record<string, [string, string]> = {
+  trendLine: ["Trend çizgisi", "Trend line"],
+  horizontalLine: ["Yatay çizgi", "Horizontal line"],
+  horizontalRay: ["Yatay ışın", "Horizontal ray"],
+  parallelChannel: ["Paralel kanal", "Parallel channel"],
+  fibRetracement: ["Fibonacci", "Fibonacci"],
+  rectangle: ["Dikdörtgen", "Rectangle"],
 };
 
-const HOURS = ["Gece (00-06)", "Sabah (06-12)", "Öğleden sonra (12-18)", "Akşam (18-24)"];
-/** Turkey is UTC+3 all year. */
-const partOfDay = (time: number) => Math.floor((((time / 3_600_000 + 3) % 24) + 24) % 24 / 6);
+const HOURS: [string, string][] = [
+  ["Gece (00-06)", "Night (00-06)"],
+  ["Sabah (06-12)", "Morning (06-12)"],
+  ["Öğleden sonra (12-18)", "Afternoon (12-18)"],
+  ["Akşam (18-24)", "Evening (18-24)"],
+];
+/** Turkey is UTC+3 all year; in English the visitor's own clock counts. */
+const partOfDay = (time: number) =>
+  Math.floor((language.get() === "en" ? new Date(time).getHours() : (((time / 3_600_000 + 3) % 24) + 24) % 24) / 6);
 
 /** What the finished trades have in common. */
 export function lessons(trades: Trade[]): Lessons {
@@ -248,31 +266,41 @@ export function lessons(trades: Trade[]): Lessons {
   // Many small groups always contain a lucky one, so habits need more results.
   const habits = [
     ...[...new Set(done.map((d) => d.t.base))].map((b) => group(`Coin: ${b}`, (t) => t.base === b)),
-    ...HOURS.map((label, i) => group(label, (t) => partOfDay(t.added) === i)),
-    ...Object.entries(TOOLS).map(([kind, label]) => group(`${label} çizdiğinde`, (t) => !!t.tools?.includes(kind))),
+    ...HOURS.map((label, i) => group(say(...label), (t) => partOfDay(t.added) === i)),
+    ...Object.entries(TOOLS).map(([kind, [tr, en]]) =>
+      group(say(`${tr} çizdiğinde`, `With a drawn ${en.toLowerCase()}`), (x) => !!x.tools?.includes(kind)),
+    ),
   ].filter((g) => g && g.trades >= ENOUGH.habit);
   const groups = [
-    group("Long işlemler", (t) => t.side === "long"),
-    group("Short işlemler", (t) => t.side === "short"),
-    group("Yön puanıyla aynı yönde", (t) => t.direction === t.side),
-    group("Yön puanına ters", (t) => t.direction !== null && t.direction !== "neutral" && t.direction !== t.side),
-    group("Yön puanı nötrken", (t) => t.direction === "neutral"),
-    group("Haber havasıyla aynı yönde", (t) => newsSide(t) === t.side),
-    group("Haber havasına ters", (t) => newsSide(t) !== null && newsSide(t) !== t.side),
+    group(say("Long işlemler", "Long trades"), (t) => t.side === "long"),
+    group(say("Short işlemler", "Short trades"), (t) => t.side === "short"),
+    group(say("Yön puanıyla aynı yönde", "With the direction score"), (t) => t.direction === t.side),
+    group(say("Yön puanına ters", "Against the direction score"), (t) => t.direction !== null && t.direction !== "neutral" && t.direction !== t.side),
+    group(say("Yön puanı nötrken", "While the direction score was neutral"), (t) => t.direction === "neutral"),
+    group(say("Haber havasıyla aynı yönde", "With the news mood"), (t) => newsSide(t) === t.side),
+    group(say("Haber havasına ters", "Against the news mood"), (t) => newsSide(t) !== null && newsSide(t) !== t.side),
     ...habits,
   ].filter((g) => g !== null);
 
-  const lower = (label: string) => label[0].toLocaleLowerCase("tr") + label.slice(1);
+  const lower = (label: string) => label[0].toLocaleLowerCase(language.get()) + label.slice(1);
   const notes: string[] = [];
   if (done.length >= ENOUGH.total) {
     const known = groups.filter((g) => g.trades >= ENOUGH.group).sort((a, b) => a.averageR - b.averageR);
     const [worst, best] = [known[0], known.at(-1)];
     if (worst && worst.averageR < 0)
       notes.push(
-        `En çok kaybettiren: ${lower(worst.label)}, işlem başına ortalama ${worst.averageR.toFixed(2)}R.`,
+        say(
+          `En çok kaybettiren: ${lower(worst.label)}, işlem başına ortalama ${worst.averageR.toFixed(2)}R.`,
+          `Losing the most: ${lower(worst.label)}, ${worst.averageR.toFixed(2)}R per trade on average.`,
+        ),
       );
     if (best && best.averageR > 0)
-      notes.push(`En iyi giden: ${lower(best.label)}, işlem başına ortalama +${best.averageR.toFixed(2)}R.`);
+      notes.push(
+        say(
+          `En iyi giden: ${lower(best.label)}, işlem başına ortalama +${best.averageR.toFixed(2)}R.`,
+          `Going best: ${lower(best.label)}, +${best.averageR.toFixed(2)}R per trade on average.`,
+        ),
+      );
   }
-  return { all: group("Toplam", () => true), groups, notes };
+  return { all: group(say("Toplam", "Total"), () => true), groups, notes };
 }

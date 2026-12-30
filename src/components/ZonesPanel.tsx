@@ -1,7 +1,8 @@
 "use client";
 
 import { LIQUIDATION } from "@/config/analysis";
-import { price, usd } from "@/lib/format";
+import { pct, price, usd } from "@/lib/format";
+import { say } from "@/lib/lang";
 import type { LiqBin } from "@/lib/liquidation";
 import type { Coin } from "@/lib/types";
 import { Info, Message, Panel } from "./ui";
@@ -23,7 +24,7 @@ export function ZonesPanel({ coin, bins, current }: { coin: Coin; bins: LiqBin[]
           <span>~{usd(b[side])}</span>
         </p>
       ))}
-      {!top(side).length && <p className="text-sm text-muted">Yakında bölge yok.</p>}
+      {!top(side).length && <p className="text-sm text-muted">{say("Yakında bölge yok.", "No zone nearby.")}</p>}
     </div>
   );
   const [above, below] = (["short", "long"] as const).map((side) => Math.max(0, ...(bins ?? []).map((b) => b[side])));
@@ -31,44 +32,84 @@ export function ZonesPanel({ coin, bins, current }: { coin: Coin; bins: LiqBin[]
   const pull = above === below ? null : above > below ? "long" : "short";
   return (
     <Panel
-      title="Likidasyon bölgeleri"
-      note="tahmini"
+      title={say("Likidasyon bölgeleri", "Liquidation zones")}
+      note={say("tahmini", "estimate")}
       action={
-        <Info label="Tahmini bölgeler nasıl hesaplanır?">
-          <p>Binance gerçek likidasyon fiyatlarını yayınlamaz. Bu bölgeler bir varsayımdır.</p>
-          <p>Açık pozisyonun arttığı her mumda, ortalama fiyattan yeni long ve short açıldığı varsayılır.</p>
+        <Info label={say("Tahmini bölgeler nasıl hesaplanır?", "How are the zones estimated?")}>
           <p>
-            Kaldıraç dağılımı: {LIQUIDATION.leverages.map((l) => `${l.x}x %${l.share * 100}`).join(", ")}. Bakım teminatı %
-            {LIQUIDATION.maintenanceRate * 100}.
+            {say(
+              "Binance gerçek likidasyon fiyatlarını yayınlamaz. Bu bölgeler bir varsayımdır.",
+              "Binance does not publish real liquidation prices. These zones are an assumption.",
+            )}
           </p>
-          <p>Fiyatın sonradan geçtiği bölgeler silinir. Kapanan pozisyonlar ve eklenen teminat bilinmez.</p>
+          <p>
+            {say(
+              "Açık pozisyonun arttığı her mumda, ortalama fiyattan yeni long ve short açıldığı varsayılır.",
+              "In every candle where open interest grew, new longs and shorts are assumed to have opened at the average price.",
+            )}
+          </p>
+          <p>
+            {say("Kaldıraç dağılımı", "Leverage used")}:{" "}
+            {LIQUIDATION.leverages.map((l) => `${l.x}x ${pct(l.share * 100)}`).join(", ")}.{" "}
+            {say("Bakım teminatı", "Maintenance margin")} {pct(LIQUIDATION.maintenanceRate * 100)}.
+          </p>
+          <p>
+            {say(
+              "Fiyatın sonradan geçtiği bölgeler silinir. Kapanan pozisyonlar ve eklenen teminat bilinmez.",
+              "Zones the price has passed since are removed. Closed positions and added margin are unknown.",
+            )}
+          </p>
         </Info>
       }
     >
       {coin.market !== "futures" ? (
-        <Message>Bu coinin bu sembolle vadeli piyasası yok, likidasyon bölgesi hesaplanamaz.</Message>
+        <Message>
+          {say(
+            "Bu coinin bu sembolle vadeli piyasası yok, likidasyon bölgesi hesaplanamaz.",
+            "This coin has no futures market under this symbol, so there are no liquidation zones.",
+          )}
+        </Message>
       ) : bins === undefined ? (
-        <Message>Hesaplanıyor…</Message>
+        <Message>{say("Hesaplanıyor…", "Calculating…")}</Message>
       ) : bins === null ? (
-        <Message error>Açık pozisyon verisi alınamadı, bölgeler hesaplanamıyor.</Message>
+        <Message error>
+          {say(
+            "Açık pozisyon verisi alınamadı, bölgeler hesaplanamıyor.",
+            "Open interest could not be loaded, so the zones cannot be calculated.",
+          )}
+        </Message>
       ) : !bins.length ? (
-        <Message>Fiyatın %{LIQUIDATION.maxDistance * 100} yakınında geçilmemiş bölge kalmadı.</Message>
+        <Message>
+          {say(
+            `Fiyatın %${LIQUIDATION.maxDistance * 100} yakınında geçilmemiş bölge kalmadı.`,
+            `No untouched zone is left within ${LIQUIDATION.maxDistance * 100}% of the price.`,
+          )}
+        </Message>
       ) : (
         <div className="space-y-3 p-3">
-          {list("short", "Short likidasyonları (fiyatın üstünde)", "text-accent")}
-          {list("long", "Long likidasyonları (fiyatın altında)", "text-warn")}
+          {list("short", say("Short likidasyonları (fiyatın üstünde)", "Short liquidations (above the price)"), "text-accent")}
+          {list("long", say("Long likidasyonları (fiyatın altında)", "Long liquidations (below the price)"), "text-warn")}
           {pull && (
             <p className="text-sm">
-              En yoğun bölge fiyatın {pull === "long" ? "üstünde" : "altında"}, bu{" "}
-              <strong className={pull === "long" ? "text-up" : "text-down"}>{pull}</strong> yönüne hafif bir işaret (tahmini).{" "}
+              {say(
+                `En yoğun bölge fiyatın ${pull === "long" ? "üstünde" : "altında"}, yönü: `,
+                `The densest zone is ${pull === "long" ? "above" : "below"} the price, pointing `,
+              )}
+              <strong className={pull === "long" ? "text-up" : "text-down"}>{pull}</strong>
+              {say(". Hafif bir işaret (tahmini). ", ". A weak sign (estimate). ")}
               <span className="text-muted">
-                Kanıtlanmadı: 24 coinin 23 gününde fiyat önce bu bölgeye 100 denemede 53 kez gitti, hata payı 50 ile 56 arası. Tek
-                başına işlem sebebi olmasın.
+                {say(
+                  "Kanıtlanmadı: 24 coinin 23 gününde fiyat önce bu bölgeye 100 denemede 53 kez gitti, hata payı 50 ile 56 arası. Tek başına işlem sebebi olmasın.",
+                  "Not proven: over 23 days of 24 coins the price went to this zone first 53 times out of 100, with a margin of 50 to 56. Never a reason to trade on its own.",
+                )}
               </span>
             </p>
           )}
           <p className="text-xs text-muted">
-            En yoğun üç bölge, tahmini dolar büyüklüğü. Coin sayfasında grafiğin sağındaki çubuklar tüm dağılımı gösterir.
+            {say(
+              "En yoğun üç bölge, tahmini dolar büyüklüğü. Coin sayfasında grafiğin sağındaki çubuklar tüm dağılımı gösterir.",
+              "The three densest zones with their estimated size in dollars.",
+            )}
           </p>
         </div>
       )}

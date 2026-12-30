@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { HOLD, TAKER_FEE } from "@/config/analysis";
 import type { AnalysisTimeframe } from "@/lib/analysis";
-import { price } from "@/lib/format";
+import { pct, price } from "@/lib/format";
+import { say } from "@/lib/lang";
 import { calculateRisk } from "@/lib/liquidation";
 import { RELEASES } from "@/lib/releases";
 import { touchChance } from "@/lib/touch";
@@ -15,6 +16,7 @@ import { SavedTrade } from "./SavedTrade";
 import { Info, Panel } from "./ui";
 
 const money = (v: number) => price(v, 2);
+const gain = (v: number) => `${v < 0 ? "-" : "+"}${money(Math.abs(v))}`;
 
 function Field({ label, value, onChange, hint }: { label: string; value: string; onChange: (v: string) => void; hint?: string }) {
   return (
@@ -34,7 +36,10 @@ function Field({ label, value, onChange, hint }: { label: string; value: string;
   );
 }
 
-const chance = (v: number) => (v < 0.01 ? "%1’den az" : v > 0.99 ? "%99’dan fazla" : `%${Math.round(v * 100)}`);
+const chance = (v: number) =>
+  v < 0.01 ? say("%1’den az", "under 1%") : v > 0.99 ? say("%99’dan fazla", "over 99%") : pct(Math.round(v * 100));
+/** The same for a narrow column. */
+const shortChance = (v: number) => (v < 0.01 ? `<${pct(1)}` : v > 0.99 ? `>${pct(99)}` : chance(v));
 
 /** Distances are shares of the entry price; null leaves the column out. */
 function TouchChances(props: { coin: Coin; side: Side; stop: number | null; liquidation: number | null }) {
@@ -44,14 +49,14 @@ function TouchChances(props: { coin: Coin; side: Side; stop: number | null; liqu
     return (
       <p className={`text-sm ${error ? "text-warn" : "text-muted"}`}>
         {error
-          ? `Değme ihtimali hesaplanamadı: ${error} Yeniden deneniyor.`
+          ? say(`Değme ihtimali hesaplanamadı: ${error} Yeniden deneniyor.`, `The chance could not be calculated: ${error} Trying again.`)
           : data === null
-            ? "Bu coinin geçmişi değme ihtimali için çok kısa."
-            : "Değme ihtimali hesaplanıyor…"}
+            ? say("Bu coinin geçmişi değme ihtimali için çok kısa.", "This coin’s history is too short for the chance.")
+            : say("Değme ihtimali hesaplanıyor…", "Calculating the chance…")}
       </p>
     );
   const rows = data.hold.map((r) => ({
-    time: `${r.hours} saat`,
+    time: say(`${r.hours} saat`, `${r.hours} h`),
     stop: stop === null ? null : touchChance(r.adverse[side], stop),
     liquidation: liquidation === null ? null : touchChance(r.adverse[side], liquidation),
   }));
@@ -61,13 +66,13 @@ function TouchChances(props: { coin: Coin; side: Side; stop: number | null; liqu
   const tight = rows.find((r) => r.stop !== null && r.stop >= 0.5);
   return (
     <div>
-      <h3 className="text-sm font-semibold">Fiyat buralara değer mi? (tahmini)</h3>
+      <h3 className="text-sm font-semibold">{say("Fiyat buralara değer mi? (tahmini)", "Will the price touch these? (estimate)")}</h3>
       <table className="mt-1 w-full text-sm">
         <thead className="text-xs text-muted">
           <tr>
-            <th className="py-1 text-left font-normal">Süre içinde</th>
-            {stop !== null && <th className="text-right font-normal">Stopa değme</th>}
-            {liquidation !== null && <th className="text-right font-normal">Likidasyona değme</th>}
+            <th className="py-1 text-left font-normal">{say("Süre içinde", "Within")}</th>
+            {stop !== null && <th className="text-right font-normal">{say("Stopa değme", "Touches stop")}</th>}
+            {liquidation !== null && <th className="text-right font-normal">{say("Likidasyona değme", "Touches liquidation")}</th>}
           </tr>
         </thead>
         <tbody>
@@ -82,15 +87,18 @@ function TouchChances(props: { coin: Coin; side: Side; stop: number | null; liqu
       </table>
       {tight && (
         <p role="status" className="mt-2 rounded bg-warn/15 p-2 text-sm text-warn">
-          Stop yakın: {tight.time} içinde değme ihtimali yarı yarıya ya da daha fazla. Yön doğru olsa bile stop çalışabilir.
+          {say(
+            `Stop yakın: ${tight.time} içinde değme ihtimali yarı yarıya ya da daha fazla. Yön doğru olsa bile stop çalışabilir.`,
+            `Tight stop: within ${tight.time} the chance to touch it is half or more. It can be hit even when you are right about the side.`,
+          )}
         </p>
       )}
       {rough && (
         <p role="status" className="mt-2 text-sm text-warn">
-          Bu sürede önemli bir ABD verisi açıklanacak. İhtimaller 10 puan ya da daha fazla şaşabilir.
+          {say("Bu sürede önemli bir ABD verisi açıklanacak. İhtimaller 10 puan ya da daha fazla şaşabilir.", "An important US figure comes out in this time. The chances can be off by 10 points or more.")}
         </p>
       )}
-      {stop === null && <p className="mt-1 text-xs text-muted">Stop fiyatı girersen ona değme ihtimali de görünür.</p>}
+      {stop === null && <p className="mt-1 text-xs text-muted">{say("Stop fiyatı girersen ona değme ihtimali de görünür.", "Type a stop price to see the chance for it as well.")}</p>}
     </div>
   );
 }
@@ -101,7 +109,7 @@ function BoxChances({ coin, side, distance }: { coin: Coin; side: Side; distance
   if (!data)
     return (
       <p className={error ? "text-warn" : "text-muted"}>
-        {error ? "Değme ihtimali hesaplanamadı, yeniden deneniyor." : data === null ? "Bu coinin geçmişi çok kısa." : "İhtimal hesaplanıyor…"}
+        {error ? say("Değme ihtimali hesaplanamadı, yeniden deneniyor.", "The chance could not be calculated, trying again.") : data === null ? say("Bu coinin geçmişi çok kısa.", "This coin’s history is too short.") : say("İhtimal hesaplanıyor…", "Calculating…")}
       </p>
     );
   const chances = data.hold.map((r) => ({ ...r, chance: touchChance(r.adverse[side], distance) }));
@@ -111,10 +119,10 @@ function BoxChances({ coin, side, distance }: { coin: Coin; side: Side; distance
       <table className="w-full">
         <thead className="text-xs text-muted">
           <tr>
-            <th className="py-0.5 text-left font-normal">Stopa değme, tahmini</th>
+            <th className="py-0.5 text-left font-normal">{say("Stopa değme, tahmini", "Touches stop, estimate")}</th>
             {data.hold.map((r) => (
               <th key={r.hours} className="whitespace-nowrap text-right font-normal">
-                {r.hours} saat
+                {say(`${r.hours} saat`, `${r.hours} h`)}
               </th>
             ))}
           </tr>
@@ -124,18 +132,18 @@ function BoxChances({ coin, side, distance }: { coin: Coin; side: Side; distance
             <tr key={s} className={s === side ? "font-semibold" : "text-muted"}>
               <td className="py-0.5">
                 {s === "long" ? "Long" : "Short"}
-                {s === side ? "" : " olsaydı"}
+                {s === side ? "" : say(" olsaydı", " instead")}
               </td>
               {data.hold.map((r) => (
                 <td key={r.hours} className="num text-right">
-                  {chance(touchChance(r.adverse[s], distance)).replace("%1’den az", "<%1").replace("%99’dan fazla", ">%99")}
+                  {shortChance(touchChance(r.adverse[s], distance))}
                 </td>
               ))}
             </tr>
           ))}
         </tbody>
       </table>
-      {near && <p className="text-warn">Stop yakın: {near.hours} saatte değme ihtimali yarı yarıya ya da fazla.</p>}
+      {near && <p className="text-warn">{say(`Stop yakın: ${near.hours} saatte değme ihtimali yarı yarıya ya da fazla.`, `Tight stop: the chance to touch it within ${near.hours} h is half or more.`)}</p>}
     </>
   );
 }
@@ -192,29 +200,32 @@ export function RiskPanel({
     leverage: +leverage,
     margin: +margin,
     stop: stop === "" ? null : +stop,
+    target: +target || null,
     mmr: mmr === "" ? NaN : +mmr / 100,
   });
 
   const save = () => {
-    const missing = [!(entryPrice > 0) && "giriş", !(+target > 0) && "hedef", !(+stop > 0) && "stop"].filter(Boolean);
+    const missing = [!(entryPrice > 0) && say("giriş", "entry"), !(+target > 0) && say("hedef", "target"), !(+stop > 0) && "stop"].filter(Boolean);
     const position = { side, entry: entryPrice, target: +target, stop: +stop, tools: drawn?.tools, lines: drawn?.lines };
     const liquidation = result?.stopBeyondLiquidation ? result.liquidation : undefined;
     const added = missing.length
-      ? `Günlüğe eklenmedi. Eksik fiyat: ${missing.join(", ")}.`
+      ? say(`Günlüğe eklenmedi. Eksik fiyat: ${missing.join(", ")}.`, `Not added to the journal. Missing price: ${missing.join(", ")}.`)
       : !result || result.impossible
-        ? "Günlüğe eklenmedi. Önce kaldıraç, teminat ve bakım teminatı oranını düzelt."
+        ? say("Günlüğe eklenmedi. Önce kaldıraç, teminat ve bakım teminatı oranını düzelt.", "Not added to the journal. First correct the leverage, margin and maintenance rate.")
         : addPosition(coin, { ...position, leverage: +leverage, liquidation, tf, entered: true });
     setSaved(typeof added === "string" ? { key, id: null, error: added } : { key, id: added.id, error: null });
   };
 
   const warning = !result
-    ? "Tüm alanlara sıfırdan büyük değer gir. Kaldıraç en az 1 olmalı."
+    ? say("Tüm alanlara sıfırdan büyük değer gir. Kaldıraç en az 1 olmalı.", "Type a value above zero in every field. The leverage must be at least 1.")
     : result.impossible
-      ? "Bu kaldıraçta başlangıç teminatı bakım teminatını karşılamıyor. Pozisyon açılır açılmaz likide olur."
+      ? say("Bu kaldıraçta başlangıç teminatı bakım teminatını karşılamıyor. Pozisyon açılır açılmaz likide olur.", "At this leverage the margin does not cover the maintenance margin. The position would be liquidated at once.")
       : result.stopOnWrongSide
-        ? `Stop, ${side === "long" ? "long için girişin altında" : "short için girişin üstünde"} olmalı.`
+        ? side === "long"
+          ? say("Stop, long için girişin altında olmalı.", "For a long, the stop must be below the entry.")
+          : say("Stop, short için girişin üstünde olmalı.", "For a short, the stop must be above the entry.")
         : result.stopBeyondLiquidation
-          ? "Stop, likidasyon fiyatının ötesinde. Stop çalışmadan pozisyon likide olur ve teminatın tamamı gider."
+          ? say("Stop, likidasyon fiyatının ötesinde. Stop çalışmadan pozisyon likide olur ve teminatın tamamı gider.", "The stop is beyond the liquidation price. The position is liquidated before the stop works, and the whole margin is lost.")
           : null;
 
   const distance = Math.abs(+stop / entryPrice - 1);
@@ -225,15 +236,28 @@ export function RiskPanel({
           <span className={side === "long" ? "font-semibold text-up" : "font-semibold text-down"}>
             {coin.base} {side === "long" ? "Long" : "Short"} {price(entryPrice, coin.decimals)}
           </span>
-          <span className="text-muted">Stop %{(distance * 100).toFixed(2)}</span>
-          <span className="text-muted">Hedef %{(Math.abs(+target / entryPrice - 1) * 100).toFixed(2)}</span>
+          <span className="text-muted">Stop {pct((distance * 100).toFixed(2))}</span>
+          <span className="text-muted">{say("Hedef", "Target")} {pct((Math.abs(+target / entryPrice - 1) * 100).toFixed(2))}</span>
         </p>
         {result && !result.impossible && !result.stopOnWrongSide && !result.stopBeyondLiquidation && (
           <>
             <BoxChances coin={coin} side={side} distance={distance} />
             <p className="num text-muted">
-              Stopta kayıp: <strong className="text-down">-{money(result.stopLoss!)}</strong> ({leverage}x, ${margin} teminat)
+              {say("Stopta", "At stop")} <strong className="text-down">-{money(result.stopLoss!)}</strong>
+              {result.profit !== null && (
+                <>
+                  , {say("hedefte", "at target")}{" "}
+                  <strong className={result.profit > 0 ? "text-up" : "text-down"}>{gain(result.profit)}</strong>
+                </>
+              )}{" "}
+              ({leverage}x, ${margin} {say("teminat", "margin")})
             </p>
+            {result.breakEven !== null && (
+              <p className="text-muted">
+                {say("Zarar etmemek için gereken kazanma oranı", "Win rate needed to break even")}:{" "}
+                <strong className="text-ink">{pct(Math.ceil(result.breakEven * 100))}</strong>
+              </p>
+            )}
           </>
         )}
         {warning && <p className="rounded bg-warn/15 p-2 text-warn">{warning}</p>}
@@ -242,7 +266,7 @@ export function RiskPanel({
         ) : (
           <>
             <button onClick={save} className="btn w-full bg-accent/20 text-accent transition active:scale-[0.98]">
-              Günlüğe ekle
+              {say("Günlüğe ekle", "Add to journal")}
             </button>
             {saved?.key === key && saved.error && (
               <p role="alert" className="rounded bg-warn/15 p-2 text-warn">
@@ -252,38 +276,35 @@ export function RiskPanel({
           </>
         )}
         <button onClick={onFull} className="chip -ml-2.5 text-accent">
-          Kaldıracı değiştir, tüm paneli aç
+          {say("Kaldıracı değiştir, tüm paneli aç", "Change the leverage, open the full panel")}
         </button>
       </div>
     );
 
   return (
     <Panel
-      title="Risk hesaplayıcı"
-      note="izole teminat, tahmini"
+      title={say("Risk hesaplayıcı", "Risk calculator")}
+      note={say("izole teminat, tahmini", "isolated margin, estimate")}
       action={
-        <Info label="Hesaplama varsayımları">
-          <p>Tek yönlü, izole teminatlı tek pozisyon varsayılır. Funding ve likidasyon ücreti dahil değildir.</p>
-          <p>Komisyon her yönde %{(TAKER_FEE * 100).toFixed(2)} (piyasa emri).</p>
+        <Info label={say("Hesaplama varsayımları", "Assumptions")}>
+          <p>{say("Tek yönlü, izole teminatlı tek pozisyon varsayılır. Funding ve likidasyon ücreti dahil değildir.", "Assumes a single one-way position with isolated margin. Funding and the liquidation fee are not included.")}</p>
           <p>
-            Bakım teminatı oranı coine ve pozisyon büyüklüğüne göre değişir. Kesin oranı ve likidasyon fiyatını Binance’te kontrol
-            et.
+            {say(`Komisyon her yönde %${(TAKER_FEE * 100).toFixed(2)} (piyasa emri).`, `Fee ${(TAKER_FEE * 100).toFixed(2)}% each way (market order).`)}
           </p>
           <p>
-            Değme ihtimali, coinin geçmişinde fiyatın bu sürelerde ters yönde ne kadar gittiğinden hesaplanır ve şu anki
-            hareketliliğe göre ayarlanır. Pozisyon şimdi açılıyor sayılır. Hangi yönün kazanacağını söylemez. Günün saati ve hafta
-            sonu da hesaba katılır. Süreler grafiğin zaman diliminden bağımsızdır.
+            {say("Bakım teminatı oranı coine ve pozisyon büyüklüğüne göre değişir. Kesin oranı ve likidasyon fiyatını Binance’te kontrol et.", "The maintenance rate depends on the coin and the position size. Check the exact rate and liquidation price on Binance.")}
           </p>
           <p>
-            8 coinin son bir yılında sınandı: söylenen ihtimalle gerçekleşen en fazla 2 puan ayrıştı. ABD verisi açıklanırken
-            fark daha büyük olabilir. Çok düşük ihtimaller, ani çöküşlerde olduğundan küçük görünebilir. Binance likidasyonda mark
-            fiyatı kullanır, bu tahmin son fiyatı kullanır.
+            {say("Değme ihtimali, coinin geçmişinde fiyatın bu sürelerde ters yönde ne kadar gittiğinden hesaplanır ve şu anki hareketliliğe göre ayarlanır. Pozisyon şimdi açılıyor sayılır. Hangi yönün kazanacağını söylemez. Günün saati ve hafta sonu da hesaba katılır. Süreler grafiğin zaman diliminden bağımsızdır.", "The chance comes from how far the price went against a position within these times in the coin’s past, adjusted to how much it moves now. The position counts as opened now. It does not say which side will win. The hour and the weekend are included. The times do not depend on the chart’s timeframe.")}
+          </p>
+          <p>
+            {say("8 coinin son bir yılında sınandı: söylenen ihtimalle gerçekleşen en fazla 2 puan ayrıştı. ABD verisi açıklanırken fark daha büyük olabilir. Çok düşük ihtimaller, ani çöküşlerde olduğundan küçük görünebilir. Binance likidasyonda mark fiyatı kullanır, bu tahmin son fiyatı kullanır.", "Tested on the last year of 8 coins: the stated chance and what happened differed by at most 2 points. Around US figures the gap can be larger. Very low chances can look smaller than they are in a sudden crash. Binance liquidates by the mark price; this estimate uses the last price.")}
           </p>
         </Info>
       }
     >
       <div className="space-y-3 p-3">
-        <div role="group" aria-label="Pozisyon yönü" className="grid grid-cols-2 gap-2">
+        <div role="group" aria-label={say("Pozisyon yönü", "Side of the position")} className="grid grid-cols-2 gap-2">
           {(["long", "short"] as const).map((s) => (
             <button
               key={s}
@@ -297,20 +318,20 @@ export function RiskPanel({
         </div>
         <div className="grid grid-cols-2 gap-3">
           <Field
-            label="Giriş fiyatı"
+            label={say("Giriş fiyatı", "Entry price")}
             value={entry}
             onChange={setEntry}
-            hint={current ? `Güncel: ${price(current, coin.decimals)}` : ""}
+            hint={current ? `${say("Güncel", "Now")}: ${price(current, coin.decimals)}` : ""}
           />
-          <Field label="Stop fiyatı" value={stop} onChange={setStop} hint="İsteğe bağlı" />
-          <Field label="Hedef fiyatı" value={target} onChange={setTarget} hint="Günlük için" />
+          <Field label={say("Stop fiyatı", "Stop price")} value={stop} onChange={setStop} hint={say("İsteğe bağlı", "Optional")} />
+          <Field label={say("Hedef fiyatı", "Target price")} value={target} onChange={setTarget} hint={say("Günlük için", "For the journal")} />
           <Field
-            label="Kaldıraç (x)"
+            label={say("Kaldıraç (x)", "Leverage (x)")}
             value={leverage}
             onChange={(v) => amounts.set((p) => ({ ...p, leverage: v }))}
           />
-          <Field label="Teminat ($)" value={margin} onChange={(v) => amounts.set((p) => ({ ...p, margin: v }))} />
-          <Field label="Bakım teminatı oranı (%)" value={mmr} onChange={setMmr} />
+          <Field label={say("Teminat ($)", "Margin ($)")} value={margin} onChange={(v) => amounts.set((p) => ({ ...p, margin: v }))} />
+          <Field label={say("Bakım teminatı oranı (%)", "Maintenance rate (%)")} value={mmr} onChange={setMmr} />
         </div>
         {warning && (
           <p role="alert" className="rounded bg-warn/15 p-2 text-sm text-warn">
@@ -320,25 +341,37 @@ export function RiskPanel({
         {result && !result.impossible && (
           <dl className="num space-y-1 text-sm [&>div]:flex [&>div]:justify-between [&_dt]:text-muted">
             <div>
-              <dt>Pozisyon büyüklüğü</dt>
+              <dt>{say("Pozisyon büyüklüğü", "Position size")}</dt>
               <dd>{money(result.size)}</dd>
             </div>
             <div>
-              <dt>Tahmini likidasyon fiyatı</dt>
-              <dd className="font-semibold">{result.liquidation > 0 ? price(result.liquidation, coin.decimals) : "Yok"}</dd>
+              <dt>{say("Tahmini likidasyon fiyatı", "Estimated liquidation price")}</dt>
+              <dd className="font-semibold">{result.liquidation > 0 ? price(result.liquidation, coin.decimals) : say("Yok", "None")}</dd>
             </div>
             <div>
-              <dt>Girişe uzaklığı</dt>
+              <dt>{say("Girişe uzaklığı", "Distance from the entry")}</dt>
               <dd>{(result.liquidationDistance * 100).toFixed(2)}%</dd>
             </div>
             {result.stopLoss !== null && !result.stopOnWrongSide && (
               <div>
                 <dt>
                   {result.stopBeyondLiquidation
-                    ? "Olası kayıp (likidasyon)"
-                    : `Stopta kayıp (${money(result.fees!)} komisyon dahil)`}
+                    ? say("Olası kayıp (likidasyon)", "Possible loss (liquidation)")
+                    : say(`Stopta kayıp (${money(result.fees!)} komisyon dahil)`, `Loss at the stop (with ${money(result.fees!)} fees)`)}
                 </dt>
                 <dd className="font-semibold text-down">-{money(result.stopBeyondLiquidation ? +margin : result.stopLoss)}</dd>
+              </div>
+            )}
+            {result.profit !== null && (
+              <div>
+                <dt>{say("Hedefte kazanç (komisyon düşülmüş)", "Gain at the target (after fees)")}</dt>
+                <dd className={`font-semibold ${result.profit > 0 ? "text-up" : "text-down"}`}>{gain(result.profit)}</dd>
+              </div>
+            )}
+            {result.breakEven !== null && !result.stopOnWrongSide && !result.stopBeyondLiquidation && (
+              <div>
+                <dt>{say("Zarar etmemek için gereken kazanma oranı", "Win rate needed to break even")}</dt>
+                <dd>{pct(Math.ceil(result.breakEven * 100))}</dd>
               </div>
             )}
           </dl>
@@ -353,8 +386,7 @@ export function RiskPanel({
         )}
         {result && current && Math.abs(entryPrice / current - 1) > 0.003 && (
           <p className="text-sm text-muted">
-            Fiyat şu an girişte değil. İhtimaller, pozisyon girişten açıldıktan sonrası içindir; fiyatın girişe gelip gelmeyeceğini
-            söylemez.
+            {say("Fiyat şu an girişte değil. İhtimaller, pozisyon girişten açıldıktan sonrası içindir; fiyatın girişe gelip gelmeyeceğini söylemez.", "The price is not at the entry now. The chances are for after the position opens there; they do not say whether the price will get there.")}
           </p>
         )}
         <div>
@@ -363,7 +395,7 @@ export function RiskPanel({
             disabled={done}
             className={`btn w-full transition active:scale-[0.98] disabled:opacity-100 ${done ? "bg-up/20 text-up hover:bg-up/20" : "bg-accent/20 text-accent"}`}
           >
-            {done ? "✓ Günlüğe eklendi" : "Günlüğe ekle"}
+            {done ? say("✓ Günlüğe eklendi", "✓ Added to the journal") : say("Günlüğe ekle", "Add to journal")}
           </button>
           {saved?.key === key && saved.error ? (
             <p role="alert" className="mt-2 rounded bg-warn/15 p-2 text-sm text-warn">
@@ -374,7 +406,7 @@ export function RiskPanel({
               <SavedTrade id={saved.id} />
             </div>
           ) : (
-            <p className="mt-1 text-xs text-muted">Yazdığın girişten işleme girmiş sayılırsın, sonucu site izler. Binance’te işlem açmaz.</p>
+            <p className="mt-1 text-xs text-muted">{say("Yazdığın girişten işleme girmiş sayılırsın, sonucu site izler. Binance’te işlem açmaz.", "You count as in from the entry you typed, and the site follows the result. It places no order on Binance.")}</p>
           )}
         </div>
       </div>

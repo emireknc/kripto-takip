@@ -22,7 +22,10 @@ const manifest = JSON.parse(readFileSync(join(temp, "manifest.json"), "utf8"));
 delete manifest.key; // Stores give their own id.
 // Stores forbid code from elsewhere, and update the extension themselves.
 manifest.content_scripts[1].js = ["app.js"];
+// The store page follows these languages.
+Object.assign(manifest, { default_locale: "en", name: "__MSG_name__", description: "__MSG_description__" });
+cpSync("store/_locales", join(temp, "_locales"), { recursive: true });
 writeFileSync(join(temp, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
 // Stores want the manifest at the top.
-pack("store/kripto-takip-magaza.zip", temp, FILES);
+pack("store/kripto-takip-magaza.zip", temp, [...FILES, "_locales"]);
 rmSync(outer, { recursive: true });

@@ -160,16 +160,22 @@
     // Remembered in this browser, on CoinGlass: the coins the visitor follows and what they want to be shown.
     const KEY = "kripto-takip.v1";
     const WANTS = ["toSupport", "toResistance", "support", "resistance"];
-    const mine = { list: [], wants: WANTS, learned: false, wish: "" };
+    const mine = { list: [], wants: WANTS, learned: false, wish: "", lang: null };
     try {
       const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}");
       if (Array.isArray(saved.list)) mine.list = saved.list.filter((b) => typeof b === "string" && /^[A-Z0-9]{1,20}$/.test(b)).slice(0, 49);
       if (Array.isArray(saved.wants)) mine.wants = WANTS.filter((w) => saved.wants.includes(w));
       mine.learned = saved.learned === true;
       if (typeof saved.wish === "string") mine.wish = saved.wish.slice(0, 500);
+      if (saved.lang === "tr" || saved.lang === "en") mine.lang = saved.lang;
     } catch {
       // Unreadable: start again with nothing chosen.
     }
+    // Until the visitor chooses: Turkish for whoever has it in the browser or lives by Turkish time.
+    const turkish = [...navigator.languages].some((l) => /^tr\b/i.test(l)) || /Istanbul|Turkey/.test(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    mine.lang ??= turkish ? "tr" : "en";
+    /** The text in the visitor's language. Called while showing something, because the language can change. */
+    const say = (tr, en) => (mine.lang === "en" ? en : tr);
     function keep(change) {
       Object.assign(mine, change);
       try {
@@ -227,6 +233,7 @@
         .busy { opacity: .35; pointer-events: none; }
         .bar { display: flex; align-items: center; justify-content: space-between; padding-left: 12px; background: #151b26; font-weight: 600; font-size: 13px; }
         .bar button { width: 40px; height: 40px; border: 0; background: none; font-size: 16px; }
+        .bar .lang { width: auto; margin-left: auto; padding: 0 8px; color: #8d99ab; font-size: 12px; } .bar .lang:hover { color: #dde3ec; }
         .note { padding: 14px; line-height: 1.5; }
         .note a { color: #6ea8fe; }
         iframe { flex: 1; border: 0; width: 100%; }
@@ -314,13 +321,13 @@
         <button class="add" hidden></button>
         <button class="open">Kripto Takip</button>
         <div class="stack">
-          <div class="warn" role="status" hidden>Haberler yüklenemedi, yeniden deneniyor.</div>
-          <button class="learn">Eğitim</button>
+          <div class="warn" role="status" hidden></div>
+          <button class="learn"></button>
         </div>
         <section class="box full" aria-label="Kripto Takip" hidden></section>
-        <section class="box mini" aria-label="Çizdiğin kutunun kartı" hidden></section>
-        <section class="pop" aria-label="Haber" hidden></section>
-        <div class="guide" role="dialog" aria-modal="true" aria-label="Eklenti eğitimi" hidden></div>
+        <section class="box mini" hidden></section>
+        <section class="pop" hidden></section>
+        <div class="guide" role="dialog" aria-modal="true" hidden></div>
       </div>`;
     const $ = (selector) => root.querySelector(selector);
     host.style.cssText = `all: initial; position: relative; z-index: ${LAYER};`;
@@ -334,17 +341,30 @@
     };
 
     const NOTES = {
-      off: `Eklenti kurulu ve çalışıyor. Çizimlerini okuyabilmesi için yeni grafiği aç: <a href="https://www.coinglass.com/legend">CoinGlass Legend</a>`,
-      loading: "Panel yükleniyor…",
-      slow: `Panel açılamadı. İnternetini kontrol et. Reklam engelleyici açıksa CoinGlass için kapatıp sayfayı yenile. Site açılıyor mu, buradan bakabilirsin: <a href="${SITE}" target="_blank" rel="noopener">Kripto Takip</a>`,
+      off: () =>
+        say(
+          `Eklenti kurulu ve çalışıyor. Çizimlerini okuyabilmesi için yeni grafiği aç: <a href="https://www.coinglass.com/legend">CoinGlass Legend</a>`,
+          `The extension is installed and working. To let it read your drawings, open the new chart: <a href="https://www.coinglass.com/legend">CoinGlass Legend</a>`,
+        ),
+      loading: () => say("Panel yükleniyor…", "Loading the panel…"),
+      slow: () =>
+        say(
+          `Panel açılamadı. İnternetini kontrol et. Reklam engelleyici açıksa CoinGlass için kapatıp sayfayı yenile. Site açılıyor mu, buradan bakabilirsin: <a href="${SITE}" target="_blank" rel="noopener">Kripto Takip</a>`,
+          `The panel could not be opened. Check your connection. If you use an ad blocker, turn it off for CoinGlass and reload the page. See whether the site opens: <a href="${SITE}" target="_blank" rel="noopener">Kripto Takip</a>`,
+        ),
     };
 
     /** A window with the site's panel in it. */
     function makePanel(view, onClose) {
       const box = $(`.box.${view}`);
-      box.innerHTML = `<div class="bar"><span>Kripto Takip</span><button aria-label="Kapat">✕</button></div><div class="note" role="status" hidden></div>`;
+      box.innerHTML = `<div class="bar"><span>Kripto Takip</span><button class="lang"></button><button class="close">✕</button></div><div class="note" role="status" hidden></div>`;
       const note = box.querySelector(".note");
-      box.querySelector("button").addEventListener("click", onClose);
+      box.querySelector(".close").addEventListener("click", onClose);
+      box.querySelector(".lang").addEventListener("click", () => {
+        keep({ lang: say("en", "tr") });
+        translate();
+      });
+      let said = null;
       let slow;
       return {
         view,
@@ -354,23 +374,24 @@
         ready: false,
         /** Height the card asked for; 0 until it did. */
         height: 0,
-        say(key) {
+        note(key = said) {
+          said = key;
           note.hidden = !key;
-          note.innerHTML = key ? NOTES[key] : "";
+          note.innerHTML = key ? NOTES[key]() : "";
         },
         send() {
-          this.frame?.contentWindow?.postMessage({ type: "state", view, ...state, list: mine.list, wants: mine.wants }, SITE);
+          this.frame?.contentWindow?.postMessage({ type: "state", view, ...state, list: mine.list, wants: mine.wants, lang: mine.lang }, SITE);
         },
         /** `needed` also loads the frame while the window itself is still closed. */
         draw(needed) {
           box.hidden = !this.open;
           if (needed && !this.frame) {
             this.ready = false;
-            this.say("loading");
+            this.note("loading");
             clearTimeout(slow);
-            slow = setTimeout(() => !this.ready && this.frame && this.say("slow"), 20_000);
+            slow = setTimeout(() => !this.ready && this.frame && this.note("slow"), 20_000);
             this.frame = document.createElement("iframe");
-            this.frame.title = "Kripto Takip risk paneli";
+            this.frame.title = say("Kripto Takip risk paneli", "Kripto Takip risk panel");
             this.frame.src = `${SITE}/eklenti/panel`;
             box.append(this.frame);
           }
@@ -396,6 +417,25 @@
       full.send();
       mini.send();
     };
+
+    /** Puts the fixed texts in the chosen language; everything else asks for it when it is shown. */
+    function translate() {
+      host.lang = mine.lang;
+      $(".warn").textContent = say("Haberler yüklenemedi, yeniden deneniyor.", "The news could not be loaded, trying again.");
+      $(".learn").textContent = say("Eğitim", "Guide");
+      mini.box.setAttribute("aria-label", say("Çizdiğin kutunun kartı", "Card of your drawn box"));
+      $(".pop").setAttribute("aria-label", say("Haber", "News"));
+      $(".guide").setAttribute("aria-label", say("Eklenti eğitimi", "Guide to the extension"));
+      for (const { box } of [full, mini]) {
+        box.querySelector(".close").setAttribute("aria-label", say("Kapat", "Close"));
+        const other = box.querySelector(".lang");
+        // The language it changes to, in that language.
+        other.textContent = say("English", "Türkçe");
+        other.lang = say("en", "tr");
+      }
+      full.note();
+      mini.note();
+    }
 
     /** Beside the pointer and clear of the box itself, so its dots stay in reach; always fully on screen. */
     function place() {
@@ -424,7 +464,7 @@
       const busy = guide.on;
       // Once opened, the guide is found below the journal in the panel.
       $(".learn").hidden = mine.learned;
-      if (off) full.say("off");
+      if (off) full.note("off");
       full.box.style.height = off ? "auto" : "";
       mini.box.style.height = mini.height ? `${mini.height}px` : "";
       full.draw(!off && full.open);
@@ -479,7 +519,7 @@
       const isCoin = (v) => typeof v === "string" && /^[A-Z0-9]{1,30}$/.test(v);
       if (type === "ready") {
         panel.ready = true;
-        panel.say(null);
+        panel.note(null);
         panel.send();
       } else if (type === "size" && panel === mini && Number.isFinite(height)) {
         // The bar above the frame and the borders.
@@ -496,7 +536,7 @@
       else if (type === "coin" && isCoin(symbol) && isCoin(base)) openCoin(symbol, base);
     });
 
-    // "Bu coini listeme ekle": in the coin's box at the right, in a row of its own that this makes below the first
+    // The list button: in the coin's box at the right, in a row of its own that this makes below the first
     // line. CoinGlass has nothing to click there. Without that box it stands above the other buttons.
     const add = $(".marks + .add");
     const opener = $(".open");
@@ -543,7 +583,7 @@
         });
       }
       const on = mine.list.includes(base);
-      const text = on ? "★ Listende, çıkar" : "☆ Bu coini listeme ekle";
+      const text = on ? say("★ Listende, çıkar", "★ On my list, remove") : addText();
       if (add.textContent !== text) add.textContent = text;
       add.classList.toggle("on", on);
       add.setAttribute("aria-pressed", String(on));
@@ -560,8 +600,9 @@
       /** Asks again when the coins changed. */
       want() {
         const bases = usable() ? [...new Set([state.base, ...mine.list])].filter((b) => /^[A-Z0-9]{1,20}$/.test(b)).sort().join(",") : "";
-        if (!bases || bases === this.asked) return;
-        this.asked = bases;
+        const asked = bases && `${bases}&lang=${mine.lang}`;
+        if (!asked || asked === this.asked) return;
+        this.asked = asked;
         void this.load();
       },
       async load() {
@@ -637,7 +678,7 @@
         node.className = `mark${coming ? "" : " past"}${pop.group && pop.has(g) ? " on" : ""}`;
         node.style.transform = `translate(${g.x - 12}px, ${g.y - 12}px)`;
         node.replaceChildren("!", ...(g.marks.length > 1 ? [el("small", "", String(g.marks.length))] : []));
-        node.setAttribute("aria-label", g.marks.length > 1 ? `${g.marks.length} haber` : g.marks[0].title);
+        node.setAttribute("aria-label", g.marks.length > 1 ? say(`${g.marks.length} haber`, `${g.marks.length} news`) : g.marks[0].title);
         return Object.assign(g, { node });
       });
       if (pop.group) {
@@ -656,29 +697,38 @@
       return node;
     }
 
-    const HOUR = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "long", weekday: "long", hour: "2-digit", minute: "2-digit" });
-    const DATE = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "long", weekday: "long" });
-    const EFFECT = { up: ["Yükseltebilir", "up"], down: ["Düşürebilir", "down"], neutral: ["Nötr", "neutral"], unread: ["Henüz yorumlanmadı", "neutral"], open: ["Sonuca göre değişir", "open-tag"] };
+    const DAY = { day: "numeric", month: "long", weekday: "long" };
+    const HOUR = { ...DAY, hour: "2-digit", minute: "2-digit" };
+    /** Turkish time in Turkish; the visitor's own time in English. */
+    const when = ({ time, allDay }) =>
+      new Intl.DateTimeFormat(say("tr-TR", "en-GB"), { ...(allDay ? DAY : HOUR), ...(mine.lang === "tr" && { timeZone: "Europe/Istanbul" }) }).format(time);
+    const EFFECT = {
+      up: ["up", "Yükseltebilir", "May lift it"],
+      down: ["down", "Düşürebilir", "May push it down"],
+      neutral: ["neutral", "Nötr", "Neutral"],
+      unread: ["neutral", "Henüz yorumlanmadı", "Not read yet"],
+      open: ["open-tag", "Sonuca göre değişir", "Depends on the result"],
+    };
 
     /** One piece of news. Its source opens only after a question, because it leaves CoinGlass. */
     function item(mark) {
-      const [label, tone] = EFFECT[mark.effect] ?? EFFECT.neutral;
+      const [tone, ...label] = EFFECT[mark.effect] ?? EFFECT.neutral;
       const title = el("button", "title", mark.title);
-      const node = el("div", "item", "", el("div", "when", (mark.allDay ? DATE : HOUR).format(mark.time)), title, el("span", `tag ${tone}`, label));
+      const node = el("div", "item", "", el("div", "when", when(mark)), title, el("span", `tag ${tone}`, say(...label)));
       if (Array.isArray(mark.figures) && mark.figures.length) {
         const row = (tag, cells) => el("tr", "", "", ...cells.map(([text, c]) => el(tag, c, text)));
         node.append(
-          el("table", "", "", row("th", [[" "], ["Önceki"], ["Beklenen"], ["Açıklanan"]]),
-            ...mark.figures.map((f) => row("td", [[f.name], [f.previous ?? "—"], [f.expected ?? "—"], [f.actual ?? (mark.time > Date.now() ? "bekleniyor" : "—"), "now"]]))),
+          el("table", "", "", row("th", [[" "], [say("Önceki", "Previous")], [say("Beklenen", "Expected")], [say("Açıklanan", "Actual")]]),
+            ...mark.figures.map((f) => row("td", [[f.name], [f.previous ?? "—"], [f.expected ?? "—"], [f.actual ?? (mark.time > Date.now() ? say("bekleniyor", "pending") : "—"), "now"]]))),
         );
       }
-      node.append(el("p", "", mark.note), el("p", "faint", `${mark.source} · ${mark.ai ? "yapay zekâ yorumu, tahmini" : "tahmini"}`));
+      node.append(el("p", "", mark.note), el("p", "faint", `${mark.source} · ${mark.ai ? say("yapay zekâ yorumu, tahmini", "AI reading, estimate") : say("tahmini", "estimate")}`));
       const ask = el("div", "ask");
       ask.hidden = true;
-      const go = el("a", "btn main", "Evet, kaynağa git");
+      const go = el("a", "btn main", say("Evet, kaynağa git", "Yes, go to the source"));
       Object.assign(go, { href: mark.url, target: "_blank", rel: "noopener noreferrer" });
-      const no = el("button", "btn", "Hayır");
-      ask.append(el("strong", "", "Haberin kaynağına gitmek istiyor musun?"), el("div", "", "", go, no));
+      const no = el("button", "btn", say("Hayır", "No"));
+      ask.append(el("strong", "", say("Haberin kaynağına gitmek istiyor musun?", "Do you want to go to the source of this news?")), el("div", "", "", go, no));
       node.append(ask);
       title.addEventListener("click", () => {
         ask.hidden = false;
@@ -752,47 +802,100 @@
       return p && { left: p.left + p.width * x, top: p.top + p.height * y, width: p.width * w, height: p.height * h };
     };
     const TOOL = () => rectOf(document.querySelector('button[aria-label="Long Position"], button[aria-label="Short Position"]'));
-    const CARD = `
+    const card = (press) => `
       <div class="copy" style="right:12px;top:50%;margin-top:-105px">
-        <b style="color:#2ebd85">Long</b> · Stop %1,20 · Hedef %2,10
-        <table><tr><th>Stopa değme</th><th>1 saat</th><th>4 saat</th></tr><tr><td>Long</td><td>%12</td><td>%34</td></tr></table>
-        Stopta kayıp: <b style="color:#ff7085">-$13</b>
-        <div class="row"><span class="before">Günlüğe ekle</span>PRESS</div>
+        <b style="color:#2ebd85">Long</b> · Stop ${say("%1,20", "1.20%")} · ${say("Hedef %2,10", "Target 2.10%")}
+        <table><tr><th>${say("Stopa değme", "Touches stop")}</th><th>${say("1 saat", "1 h")}</th><th>${say("4 saat", "4 h")}</th></tr><tr><td>Long</td><td>${say("%12", "12%")}</td><td>${say("%34", "34%")}</td></tr></table>
+        ${say("Stopta", "At stop")} <b style="color:#ff7085">-$13</b>, ${say("hedefte", "at target")} <b style="color:#2ebd85">+$20</b>
+        <div class="row"><span class="before">${say("Günlüğe ekle", "Add to journal")}</span>${press}</div>
       </div>`;
-    const BOX = `<div class="sample" style="left:8px;bottom:8px">Örnek çizim</div><div class="win" style="STILL"></div><div class="lose" style="STILL"></div>`;
-    const still = BOX.replaceAll("STILL", "animation:none;left:8%;width:30%");
-    const STEPS = [
+    const sample = (style) =>
+      `<div class="sample" style="left:8px;bottom:8px">${say("Örnek çizim", "Example")}</div><div class="win" style="${style}"></div><div class="lose" style="${style}"></div>`;
+    const STILL = "animation:none;left:8%;width:30%";
+    const addText = () => say("☆ Bu coini listeme ekle", "☆ Add coin to my list");
+    /** Made anew each time, because the language can change. */
+    const stepsOf = () => [
       {
-        title: "Eğitime hoş geldin 👋",
-        text: ["Bu eklenti CoinGlass’ın içinde çalışır. Çizimlerini her zamanki gibi burada yaparsın, başka bir siteye gitmene gerek yok.", "Şimdi neyin nerede olduğunu tek tek göstereceğim."],
+        title: say("Eğitime hoş geldin 👋", "Welcome 👋"),
+        text: [
+          say(
+            "Bu eklenti CoinGlass’ın içinde çalışır. Çizimlerini her zamanki gibi burada yaparsın, başka bir siteye gitmene gerek yok.",
+            "This extension works inside CoinGlass. You draw here as you always do; there is no other site to visit.",
+          ),
+          say("Şimdi neyin nerede olduğunu tek tek göstereceğim.", "Here is where everything is, one step at a time."),
+        ],
       },
-      { title: "Kutunu buradan al", text: ["Long ya da Short kutusunu her zamanki yerinden seç. Burada değişen bir şey yok."], target: TOOL },
       {
-        title: "Grafiğe çiz, gerisi bizde",
-        text: ["Kutuyu grafiğe koyduğun an eklenti giriş, hedef ve stop fiyatını kendisi okur. Hiçbir şey yazmazsın."],
+        title: say("Kutunu buradan al", "Take your box here"),
+        text: [
+          say(
+            "Long ya da Short kutusunu her zamanki yerinden seç. Burada değişen bir şey yok.",
+            "Choose the Long or Short box in its usual place. Nothing has changed here.",
+          ),
+        ],
+        target: TOOL,
+      },
+      {
+        title: say("Grafiğe çiz, gerisi bizde", "Draw it, we do the rest"),
+        text: [
+          say(
+            "Kutuyu grafiğe koyduğun an eklenti giriş, hedef ve stop fiyatını kendisi okur. Hiçbir şey yazmazsın.",
+            "As soon as the box is on the chart, the extension reads its entry, target and stop. You type nothing.",
+          ),
+        ],
         target: part(0.25, 0.15, 0.5, 0.6),
-        scene: BOX.replaceAll("STILL", "") + HAND.replace('"hand"', '"hand draws"'),
+        scene: sample("") + HAND.replace('"hand"', '"hand draws"'),
       },
       {
-        title: "Yanında bu kart açılır",
-        text: ["Çizimi bitirince kart kendiliğinden gelir. Fiyatın stopuna değme ihtimalini ve stopta ne kaybedeceğini gösterir.", "Kart gelmezse çizdiğin kutuya bir kez tıkla."],
+        title: say("Yanında bu kart açılır", "This card opens beside it"),
+        text: [
+          say(
+            "Çizimi bitirince kart kendiliğinden gelir. Fiyatın stopuna değme ihtimalini, stopta ne kaybedip hedefte ne kazanacağını gösterir.",
+            "The card comes by itself when you finish drawing. It shows the chance that the price touches your stop, what you lose there and what you gain at the target.",
+          ),
+          say("Kart gelmezse çizdiğin kutuya bir kez tıkla.", "If it does not appear, click your box once."),
+        ],
         target: part(0.2, 0.12, 0.6, 0.66),
-        scene: still + CARD.replace("PRESS", ""),
+        scene: sample(STILL) + card(""),
       },
       {
-        title: "Tek tuş: Günlüğe ekle",
-        text: ["İşleme girdiysen buna bas. Hedefe mi stopa mı gittiğini eklenti senin yerine izler, bilgisayarın kapalıyken bile.", "Borsada işlem açmaz, sadece not alır."],
+        title: say("Tek tuş: Günlüğe ekle", "One button: Add to journal"),
+        text: [
+          say(
+            "İşleme girdiysen buna bas. Hedefe mi stopa mı gittiğini eklenti senin yerine izler, bilgisayarın kapalıyken bile.",
+            "Press it when you are in the trade. It then follows whether the target or the stop comes first, even while your computer is off.",
+          ),
+          say("Borsada işlem açmaz, sadece not alır.", "It places no order; it only takes a note."),
+        ],
         target: part(0.2, 0.12, 0.6, 0.66),
-        scene: still + CARD.replace("PRESS", `<span class="after">✓ Günlüğe eklendi</span>${HAND.replace('class="hand"', 'class="hand press" style="position:absolute;left:60%;top:22px"')}`),
+        scene:
+          sample(STILL) +
+          card(
+            `<span class="after">${say("✓ Günlüğe eklendi", "✓ Added")}</span>${HAND.replace('class="hand"', 'class="hand press" style="position:absolute;left:60%;top:22px"')}`,
+          ),
       },
       {
-        title: "Kart hangi çizimde açılır?",
-        list: ["✅ Long kutusu", "✅ Short kutusu", "❌ Trend çizgisi, Fibonacci ve diğerleri"],
-        text: ["Diğer çizimlerini de istediğin gibi yap, onlara karışmaz. Birinde daha kart açılsın istersen Emir’e yazman yeterli."],
+        title: say("Kart hangi çizimde açılır?", "Which drawings open the card?"),
+        list: [
+          say("✅ Long kutusu", "✅ Long box"),
+          say("✅ Short kutusu", "✅ Short box"),
+          say("❌ Trend çizgisi, Fibonacci ve diğerleri", "❌ Trend line, Fibonacci and the others"),
+        ],
+        text: [
+          say(
+            "Diğer çizimlerini de istediğin gibi yap, onlara karışmaz. Birinde daha kart açılsın istersen eğitimin sonundaki kutuya yazabilirsin.",
+            "Make your other drawings as you like; it leaves them alone. If you want a card for another one, tell us in the field at the end of this guide.",
+          ),
+        ],
       },
       {
-        title: "Haberler grafiğin altında",
-        text: ["Sarı ünlem, o gün bir haber ya da açıklama var demek. Grafiği sola kaydırırsan önümüzdeki günleri de görürsün."],
+        title: say("Haberler grafiğin altında", "News is below the chart"),
+        text: [
+          say(
+            "Sarı ünlem, o gün bir haber ya da açıklama var demek. Grafiği sola kaydırırsan önümüzdeki günleri de görürsün.",
+            "A yellow mark means news or an announcement on that day. Drag the chart to the left to see the coming days as well.",
+          ),
+        ],
         target: () => {
           const p = plot();
           return p && { left: p.left, top: p.top + p.height - 24, width: p.width, height: 46 };
@@ -800,39 +903,56 @@
         scene: `<div class="mark" style="position:absolute;left:62%;top:12px">!</div><div class="mark" style="position:absolute;left:80%;top:12px">!</div>`,
       },
       {
-        title: "Ünlemin üstüne gel",
-        text: ["Haberi, beklenen rakamı ve coini yükseltebilir mi düşürebilir mi gösterir.", "Başlığa basarsan haberin kaynağına gidebilirsin."],
+        title: say("Ünlemin üstüne gel", "Point at the mark"),
+        text: [
+          say(
+            "Haberi, beklenen rakamı ve coini yükseltebilir mi düşürebilir mi gösterir.",
+            "It shows the news, the expected figure and whether it may lift the coin or push it down.",
+          ),
+          say("Başlığa basarsan haberin kaynağına gidebilirsin.", "Press the headline to go to its source."),
+        ],
         target: part(0.3, 0.3, 0.4, 0.7),
-        scene: `<div class="sample" style="left:8px;top:8px">Örnek haber</div>
-          <div class="copy" style="left:50%;margin-left:-135px;bottom:26px"><span class="when">8 Ocak Cuma 16:30</span><br><b>ABD tarım dışı istihdam</b><br><span class="tag open-tag" style="margin-top:6px">Sonuca göre değişir</span>
-          <table><tr><th>Önceki</th><th>Beklenen</th><th>Açıklanan</th></tr><tr><td>—</td><td>—</td><td>bekleniyor</td></tr></table></div>
+        scene: `<div class="sample" style="left:8px;top:8px">${say("Örnek haber", "Example")}</div>
+          <div class="copy" style="left:50%;margin-left:-135px;bottom:26px"><span class="when">${say("8 Ocak Cuma 16:30", "Friday 8 January, 13:30")}</span><br><b>${say("ABD tarım dışı istihdam", "US jobs report")}</b><br><span class="tag open-tag" style="margin-top:6px">${say("Sonuca göre değişir", "Depends on the result")}</span>
+          <table><tr><th>${say("Önceki", "Previous")}</th><th>${say("Beklenen", "Expected")}</th><th>${say("Açıklanan", "Actual")}</th></tr><tr><td>—</td><td>—</td><td>${say("bekleniyor", "pending")}</td></tr></table></div>
           <div class="mark" style="position:absolute;left:50%;top:auto;bottom:-10px;margin-left:-12px">!</div>${HAND.replace('class="hand"', 'class="hand press" style="left:50%;bottom:-24px"')}`,
       },
       {
-        title: "Bu coini listeme ekle",
-        text: ["Takip etmek istediğin coinde buna bas. Sen çıkarana kadar takipte kalır ve o coinin haberleri önüne düşer.", "Çıkarmak için aynı düğmeye bir daha bas."],
+        title: say("Bu coini listeme ekle", "Add coin to my list"),
+        text: [
+          say(
+            "Takip etmek istediğin coinde buna bas. Sen çıkarana kadar takipte kalır ve o coinin haberleri önüne düşer.",
+            "Press this on a coin you want to follow. It stays on your list until you remove it, and its news comes to you.",
+          ),
+          say("Çıkarmak için aynı düğmeye bir daha bas.", "Press the same button again to remove it."),
+        ],
         target: () => {
           const spot = rowSpot();
           return spot && { left: spot.x - 6, top: spot.y - 6, width: ADD + 12, height: 40 };
         },
-        scene: `<div class="add" style="position:absolute;left:6px;top:6px;line-height:26px;text-align:center">☆ Bu coini listeme ekle</div>`,
+        scene: `<div class="add" style="position:absolute;left:6px;top:6px;line-height:26px;text-align:center">${addText()}</div>`,
       },
       {
-        title: "Kripto Takip düğmesi",
-        text: ["Buna basınca büyük panel açılır. Destek ve dirence gelen coinler, haberler, tahmini likidasyon bölgeleri ve günlüğün orada."],
+        title: say("Kripto Takip düğmesi", "The Kripto Takip button"),
+        text: [
+          say(
+            "Buna basınca büyük panel açılır. Destek ve dirence gelen coinler, haberler, tahmini likidasyon bölgeleri ve günlüğün orada.",
+            "This opens the full panel: coins at support and resistance, news, estimated liquidation zones and your journal.",
+          ),
+        ],
         target: () => {
           const spot = rowSpot();
           return spot && { left: spot.x + ADD + GAP - 6, top: spot.y - 6, width: OPEN + 12, height: 40 };
         },
         scene: `<div class="open" style="position:absolute;left:6px;top:6px;line-height:26px;text-align:center">Kripto Takip</div>`,
       },
-      { title: "Hangi coinler sana önerilsin?", question: true },
+      { title: say("Hangi coinler sana önerilsin?", "Which coins should it suggest?"), question: true },
     ];
     const CHOICES = [
-      ["toSupport", "Desteğe yaklaşanlar"],
-      ["toResistance", "Dirence yaklaşanlar"],
-      ["support", "Şu an destekte olanlar"],
-      ["resistance", "Şu an dirençte olanlar"],
+      ["toSupport", "Desteğe yaklaşanlar", "Nearing support"],
+      ["toResistance", "Dirence yaklaşanlar", "Nearing resistance"],
+      ["support", "Şu an destekte olanlar", "At support now"],
+      ["resistance", "Şu an dirençte olanlar", "At resistance now"],
     ];
 
     const guide = {
@@ -861,13 +981,14 @@
       },
       go(by) {
         const next = this.step + by;
-        if (next < 0 || next >= STEPS.length) return;
+        if (next < 0 || next >= stepsOf().length) return;
         this.step = next;
         this.render();
       },
       render() {
-        const step = STEPS[this.step];
-        const last = this.step === STEPS.length - 1;
+        const steps = stepsOf();
+        const step = steps[this.step];
+        const last = this.step === steps.length - 1;
         const spot = step.target?.() ?? null;
         // Kept between steps, so that the light glides from one place to the next.
         const hole = this.node.querySelector(".hole") ?? el("div", "hole");
@@ -882,7 +1003,7 @@
         if (step.question) this.ask(talk);
 
         const nav = el("div", "nav");
-        const [back, end, next] = [el("button", "back", "← Geri"), el("button", "end", "Eğitimi bitir"), el("button", "next", this.step ? "İleri →" : "Başla →")];
+        const [back, end, next] = [el("button", "back", say("← Geri", "← Back")), el("button", "end", say("Eğitimi bitir", "End the guide")), el("button", "next", this.step ? say("İleri →", "Next →") : say("Başla →", "Start →"))];
         back.style.visibility = this.step ? "" : "hidden";
         next.style.visibility = last ? "hidden" : "";
         back.addEventListener("click", () => this.go(-1));
@@ -939,18 +1060,18 @@
         this.node.insertBefore(holder.firstChild, talk);
       },
       ask(talk) {
-        talk.append(el("p", "", "İstediklerini işaretle, panelde yalnızca onlar çıkar. Sonra oradan değiştirebilirsin."));
-        const boxes = CHOICES.map(([value, label]) => {
+        talk.append(el("p", "", say("İstediklerini işaretle, panelde yalnızca onlar çıkar. Sonra oradan değiştirebilirsin.", "Tick what you want; the panel shows only those. You can change it there later.")));
+        const boxes = CHOICES.map(([value, ...label]) => {
           const input = Object.assign(document.createElement("input"), { type: "checkbox", value, checked: mine.wants.includes(value) });
-          talk.append(el("label", "choice", "", input, el("span", "", label)));
+          talk.append(el("label", "choice", "", input, el("span", "", say(...label))));
           return input;
         });
-        const text = Object.assign(document.createElement("textarea"), { maxLength: 500, value: this.typed, placeholder: "Örneğin: hacmi birden artan coinler" });
+        const text = Object.assign(document.createElement("textarea"), { maxLength: 500, value: this.typed, placeholder: say("Örneğin: hacmi birden artan coinler", "For example: coins whose volume suddenly rises") });
         text.addEventListener("input", () => (this.typed = text.value));
-        const label = el("label", "", "", el("p", "", "Başka bir isteğin varsa yaz:"), text);
-        const save = el("button", "btn main", "Kaydet ve bitir");
+        const label = el("label", "", "", el("p", "", say("Başka bir isteğin varsa yaz:", "Anything else you wish for?")), text);
+        const save = el("button", "btn main", say("Kaydet ve bitir", "Save and finish"));
         save.style.marginTop = "10px";
-        talk.append(label, save, el("p", "", "Eğitime tekrar bakmak istersen: Kripto Takip’i aç, en altta işlem günlüğünün altında."));
+        talk.append(label, save, el("p", "", say("Eğitime tekrar bakmak istersen: Kripto Takip’i aç, en altta işlem günlüğünün altında.", "To see the guide again: open Kripto Takip, it is at the very bottom, below the trade journal.")));
         save.addEventListener("click", () => {
           const wish = this.typed.trim();
           keep({ wants: boxes.filter((b) => b.checked).map((b) => b.value), ...(wish && { wish }) });
@@ -1000,6 +1121,7 @@
       },
       true,
     );
+    translate();
     draw();
     requestAnimationFrame(placeMarks);
     void sendWish();

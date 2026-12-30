@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { coinFor, COINGLASS, parseInstall, parseState, timeframeFor, type ChartState, type Install } from "@/lib/extension";
 import { price } from "@/lib/format";
+import { language, say } from "@/lib/lang";
 import { useStore } from "@/lib/store";
 import { useAnalysis } from "@/state/analyses";
 import { connectJournal } from "@/state/journal";
@@ -23,14 +24,14 @@ import { ZonesPanel } from "./ZonesPanel";
 /** The coins the visitor follows. The extension keeps the list, so a change is asked of it. */
 function MyList({ list }: { list: string[] }) {
   return (
-    <Panel title="Listem" note="çıkarana kadar takipte">
+    <Panel title={say("Listem", "My list")} note={say("çıkarana kadar takipte", "followed until you remove them")}>
       {list.length ? (
         <ul className="flex flex-wrap gap-2 p-3">
           {list.map((base) => (
             <li key={base} className="flex items-center rounded bg-raised pl-3 text-sm font-semibold">
               {base}
               <button
-                aria-label={`${base} listemden çıkar`}
+                aria-label={say(`${base} listemden çıkar`, `Remove ${base} from my list`)}
                 onClick={() => window.parent.postMessage({ type: "follow", base, on: false }, COINGLASS)}
                 className="btn-icon"
               >
@@ -40,7 +41,7 @@ function MyList({ list }: { list: string[] }) {
           ))}
         </ul>
       ) : (
-        <Message>Listen boş. Coini açıp sağdaki “Bu coini listeme ekle” düğmesine bas.</Message>
+        <Message>{say("Listen boş. Coini açıp sağdaki “Bu coini listeme ekle” düğmesine bas.", "Your list is empty. Open a coin and press “Add this coin to my list” at the right.")}</Message>
       )}
     </Panel>
   );
@@ -68,23 +69,25 @@ function CoinPart({ coin, state, tf }: { coin: Coin; state: ChartState; tf: Anal
             <span className="font-normal text-muted">/USDT</span>
           </h1>
           <span className="num font-semibold">{current ? price(current, coin.decimals) : "—"}</span>
-          <span className="text-xs text-muted">Binance {coin.market === "futures" ? "vadeli" : "spot"}</span>
+          <span className="text-xs text-muted">Binance {coin.market === "futures" ? say("vadeli", "futures") : "spot"}</span>
         </div>
       )}
       {state.symbol !== coin.id || state.exchange !== "Binance" ? (
         <p className="px-1 text-sm text-warn">
-          CoinGlass’taki grafik {state.exchange} {state.symbol}. Buradaki hesap Binance {coin.id} verisiyle yapılıyor, fiyatlar az da
-          olsa farklı olabilir.
+          {say(
+            `CoinGlass’taki grafik ${state.exchange} ${state.symbol}. Buradaki hesap Binance ${coin.id} verisiyle yapılıyor, fiyatlar az da olsa farklı olabilir.`,
+            `The CoinGlass chart shows ${state.exchange} ${state.symbol}. The figures here use Binance ${coin.id}, so prices can differ slightly.`,
+          )}
         </p>
       ) : null}
-      {far && <p className="px-1 text-sm text-warn">Kutudaki fiyat şu anki fiyattan çok uzak. Doğru coin mi, kontrol et.</p>}
+      {far && <p className="px-1 text-sm text-warn">{say("Kutudaki fiyat şu anki fiyattan çok uzak. Doğru coin mi, kontrol et.", "The price in the box is very far from the current price. Check that it is the right coin.")}</p>}
       {!mini && (
         <p className="px-1 text-sm text-muted">
           {state.status === "unreadable"
-            ? "CoinGlass sayfası değişmiş, çizim okunamıyor. Fiyatları elle girebilirsin; bunu bize haber ver."
+            ? say("CoinGlass sayfası değişmiş, çizim okunamıyor. Fiyatları elle girebilirsin; bunu bize haber ver.", "The CoinGlass page has changed and the drawing cannot be read. You can type the prices; please tell us.")
             : position
-              ? "Kutundaki fiyatlar aşağıya yazıldı. Kutuyu oynatırsan burası da değişir."
-              : "Grafikte Long veya Short kutusu çiz, fiyatlar kendiliğinden gelsin. Elle de yazabilirsin."}
+              ? say("Kutundaki fiyatlar aşağıya yazıldı. Kutuyu oynatırsan burası da değişir.", "The prices of your box are filled in below. Move the box and they follow.")
+              : say("Grafikte Long veya Short kutusu çiz, fiyatlar kendiliğinden gelsin. Elle de yazabilirsin.", "Draw a Long or Short box on the chart and its prices appear here. You can also type them.")}
         </p>
       )}
       {!mini && <LevelScan wants={wants} />}
@@ -96,15 +99,15 @@ function CoinPart({ coin, state, tf }: { coin: Coin; state: ChartState; tf: Anal
       )}
       {!mini && <GeneralNews />}
       {!mini && <NewsPanel key={`news-${coin.id}`} base={coin.base} />}
-      {!mini && error && !data && <Message error>Likidasyon bölgeleri yüklenemedi: {error} Yeniden deneniyor.</Message>}
+      {!mini && error && !data && <Message error>{say("Likidasyon bölgeleri yüklenemedi", "The liquidation zones could not be loaded")}: {error} {say("Yeniden deneniyor.", "Trying again.")}</Message>}
       {!mini && <ZonesPanel coin={coin} bins={bins} current={current ?? data?.price ?? 0} />}
       <RiskPanel key={coin.id} coin={coin} tf={tf} current={current} drawn={drawn} onFull={mini ? openFull : undefined} />
       {!mini && (
         <>
-          <LearnPanel key={`${coin.id}-${tf}`} coin={coin} tf={tf} />
+          <LearnPanel framed key={`${coin.id}-${tf}`} coin={coin} tf={tf} />
           <JournalPanel coin={coin} />
           <button onClick={() => window.parent.postMessage({ type: "learn" }, COINGLASS)} className="btn w-full bg-accent/20 text-accent">
-            Eğitime tekrar bak
+            {say("Eğitime tekrar bak", "See the guide again")}
           </button>
         </>
       )}
@@ -122,6 +125,7 @@ export function ExtensionPanel() {
   const { byId, list, error } = useStore(coins);
   const root = useRef<HTMLDivElement>(null);
   const mini = state?.view === "mini";
+  const lang = useStore(language);
 
   // The card is as tall as what it says.
   useEffect(() => {
@@ -133,7 +137,7 @@ export function ExtensionPanel() {
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [mini]);
+  }, [mini, lang]);
 
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
@@ -145,6 +149,8 @@ export function ExtensionPanel() {
       }
       const next = parseState(e.data);
       if (!next) return;
+      language.set(next.lang);
+      document.documentElement.lang = next.lang;
       // Keeps the last coin while the chart is briefly unreadable.
       // The news of the followed coins comes from the same list as on the site.
       if (next.list) {
@@ -160,35 +166,34 @@ export function ExtensionPanel() {
 
   const coin = state?.symbol ? coinFor(state, byId) : undefined;
   return (
-    <div ref={root} data-mini={mini || undefined} className="space-y-3">
+    <div key={lang} ref={root} data-mini={mini || undefined} className="space-y-3">
       {install && !install.store && install.version !== manifest.version && (
         <p className="rounded bg-warn/15 p-2 text-sm text-warn">
-          Eklentiyi son bir kez elle güncelle, sonra hep kendisi güncellenir.{" "}
+          {say("Eklentiyi son bir kez elle güncelle, sonra hep kendisi güncellenir.", "Update the extension by hand one last time; after that it updates itself.")}{" "}
           <a href="/eklenti" target="_blank" rel="noopener" className="underline">
-            Güncelle
+            {say("Güncelle", "Update")}
           </a>
         </p>
       )}
       {!state ? (
-        <Message>CoinGlass’tan bilgi bekleniyor. Bu sayfa yalnızca eklentinin içinde çalışır.</Message>
+        <Message>{say("CoinGlass’tan bilgi bekleniyor. Bu sayfa yalnızca eklentinin içinde çalışır.", "Waiting for CoinGlass. This page only works inside the extension.")}</Message>
       ) : state.status === "old" ? (
         <Message>
-          Bu, CoinGlass’ın 31 Aralık 2026’da kapanacak eski grafiği. Eklenti yeni grafikte çalışır:{" "}
+          {say("Bu, CoinGlass’ın 31 Aralık 2026’da kapanacak eski grafiği. Eklenti yeni grafikte çalışır:", "This is CoinGlass’s old chart, which closes on 31 December 2026. The extension works on the new one:")}{" "}
           <a href={`${COINGLASS}/legend`} target="_top" className="text-accent underline">
-            CoinGlass Legend’ı aç
+            {say("CoinGlass Legend’ı aç", "Open CoinGlass Legend")}
           </a>
         </Message>
       ) : coin ? (
         <CoinPart coin={coin} state={state} tf={timeframeFor(state.interval)} />
       ) : state.status === "unreadable" ? (
         <Message error>
-          CoinGlass sayfası değişmiş, grafik okunamıyor. Eklentinin güncellenmesi gerekiyor; bunu bize haber ver. O zamana kadar
-          coini sitede açıp risk hesaplayıcıyı kullanabilirsin.
+          {say("CoinGlass sayfası değişmiş, grafik okunamıyor. Eklentinin güncellenmesi gerekiyor; bunu bize haber ver. O zamana kadar coini sitede açıp risk hesaplayıcıyı kullanabilirsin.", "The CoinGlass page has changed and the chart cannot be read. The extension needs an update; please tell us. Until then you can open the coin on our site and use the risk calculator there.")}
         </Message>
       ) : state.status === "loading" || !list.length ? (
-        <Message error={!!error}>{error ? `Coin listesi yüklenemedi: ${error} Yeniden deneniyor.` : "Yükleniyor…"}</Message>
+        <Message error={!!error}>{error ? say(`Coin listesi yüklenemedi: ${error} Yeniden deneniyor.`, `The coin list could not be loaded: ${error} Trying again.`) : say("Yükleniyor…", "Loading…")}</Message>
       ) : (
-        <Message>{state.symbol} için Binance’te USDT paritesi yok, hesap yapılamıyor.</Message>
+        <Message>{say(`${state.symbol} için Binance’te USDT paritesi yok, hesap yapılamıyor.`, `${state.symbol} has no USDT pair on Binance, so nothing can be calculated.`)}</Message>
       )}
     </div>
   );

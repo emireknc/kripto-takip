@@ -14,6 +14,8 @@ export interface NewsItem {
     title: string;
     /** Why, in one Turkish sentence. */
     reason: string;
+    /** The same in English; missing in older labels. */
+    reasonEn?: string;
     /** 1 small, 2 one coin, 3 the whole market. */
     impact: 1 | 2 | 3;
     /** The future day the news is about, ms since epoch. */

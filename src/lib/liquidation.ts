@@ -77,6 +77,7 @@ export interface RiskInput {
   leverage: number;
   margin: number;
   stop: number | null;
+  target?: number | null;
   /** Maintenance margin rate as a fraction. */
   mmr: number;
   fee?: number;
@@ -91,6 +92,10 @@ export interface RiskResult {
   /** Loss at the stop including both fees; negative means a profit. */
   stopLoss: number | null;
   fees: number | null;
+  /** Gain at the target after both fees; null without a target on the right side. */
+  profit: number | null;
+  /** Share of such trades that must win to break even, fees included. Needs a stop and a target. */
+  breakEven: number | null;
   /** Leverage so high that maintenance margin exceeds the initial margin. */
   impossible: boolean;
   /** Price reaches the liquidation level before the stop. */
@@ -99,7 +104,7 @@ export interface RiskResult {
 }
 
 export function calculateRisk(input: RiskInput): RiskResult | null {
-  const { side, entry, leverage, margin, stop, mmr, fee = TAKER_FEE } = input;
+  const { side, entry, leverage, margin, stop, target = null, mmr, fee = TAKER_FEE } = input;
   if (![entry, leverage, margin].every((v) => Number.isFinite(v) && v > 0) || leverage < 1) return null;
   if (!(mmr >= 0 && mmr < 1) || (stop !== null && !(stop > 0))) return null;
   const size = margin * leverage;
@@ -107,13 +112,18 @@ export function calculateRisk(input: RiskInput): RiskResult | null {
   const liquidation = liquidationPrice(side, entry, leverage, mmr);
   const dir = side === "long" ? 1 : -1;
   const fees = stop === null ? null : (size + quantity * stop) * fee;
+  const stopLoss = stop === null ? null : dir * (entry - stop) * quantity + fees!;
+  const reached = target !== null && dir * (target - entry) > 0;
+  const profit = reached ? dir * (target - entry) * quantity - (size + quantity * target) * fee : null;
   return {
     size,
     quantity,
     liquidation,
     liquidationDistance: Math.abs(liquidation / entry - 1),
     fees,
-    stopLoss: stop === null ? null : dir * (entry - stop) * quantity + fees!,
+    stopLoss,
+    profit,
+    breakEven: stopLoss !== null && stopLoss > 0 && profit !== null && profit > 0 ? stopLoss / (stopLoss + profit) : null,
     impossible: 1 / leverage <= mmr,
     stopBeyondLiquidation: stop !== null && dir * (stop - liquidation) <= 0,
     stopOnWrongSide: stop !== null && dir * (entry - stop) <= 0,

@@ -1,30 +1,7 @@
 import { useSyncExternalStore } from "react";
+import { createStore, type Store } from "./createStore";
 
-export interface Store<T> {
-  get(): T;
-  set(next: T | ((prev: T) => T)): void;
-  subscribe(fn: () => void): () => void;
-  initial: T;
-}
-
-export function createStore<T>(initial: T): Store<T> {
-  let value = initial;
-  const listeners = new Set<() => void>();
-  return {
-    initial,
-    get: () => value,
-    set(next) {
-      const v = typeof next === "function" ? (next as (p: T) => T)(value) : next;
-      if (Object.is(v, value)) return;
-      value = v;
-      listeners.forEach((l) => l());
-    },
-    subscribe(fn) {
-      listeners.add(fn);
-      return () => listeners.delete(fn);
-    },
-  };
-}
+export { createStore, type Store };
 
 /** Store saved to localStorage and kept in sync between tabs. */
 export function createPersistentStore<T>(key: string, initial: T, parse: (raw: unknown) => T): Store<T> {

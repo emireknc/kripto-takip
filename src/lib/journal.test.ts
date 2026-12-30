@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advance, alreadyOver, isFollowed, lessons, newer, parseTrade, problem, resultR, wrongExit, type Trade } from "./journal";
+import { advance, alreadyOver, isFollowed, lessons, newer, parseTrade, problem, resultR, toCsv, wrongExit, type Trade } from "./journal";
 import type { Candle } from "./types";
 
 const M = 60_000;
@@ -161,4 +161,11 @@ describe("a typed exit price", () => {
     expect(wrongExit(100, 0)).not.toBeNull();
     expect(wrongExit(100, 1040)).not.toBeNull();
   });
+});
+
+it("writes the trades as a table for a spreadsheet", () => {
+  const [head, row, open] = toCsv([trade({ status: "target", exit: 110, closed: 60_000 }), trade({ status: "open" })]).split("\r\n");
+  expect(head.split(",")).toHaveLength(11);
+  expect(row).toBe("1970-01-01 00:00,BTC,long,target,100,110,95,,110,1970-01-01 00:01," + resultR(trade({ exit: 110 }))!.toFixed(2));
+  expect(open.split(",")).toHaveLength(11);
 });

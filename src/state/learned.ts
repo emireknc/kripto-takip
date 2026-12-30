@@ -1,3 +1,4 @@
+import { say } from "@/lib/lang";
 import { useEffect } from "react";
 import { LEARN } from "@/config/analysis";
 import type { AnalysisTimeframe } from "@/lib/analysis";
@@ -28,7 +29,7 @@ function runLearning(key: string, candles: Candle[]): Promise<Learned | null> {
       waiting.delete(e.data.key);
     };
     worker.onerror = () => {
-      waiting.forEach((w) => w.fail(new Error("Hesaplama durdu.")));
+      waiting.forEach((w) => w.fail(new Error(say("Hesaplama durdu.", "The calculation stopped."))));
       waiting.clear();
       worker = undefined;
     };

@@ -1,3 +1,4 @@
+import { say } from "./lang";
 import { price as money } from "./format";
 import type { Candle } from "./types";
 
@@ -116,7 +117,11 @@ export function duration(ms: number): string {
   const m = Math.round(Math.abs(ms) / 60_000);
   const d = Math.floor(m / 1440);
   const h = Math.floor(m / 60) % 24;
-  return [d && `${d} gün`, h && `${h} sa`, m % 60 && `${m % 60} dk`].filter(Boolean).join(" ") || "0 dk";
+  return (
+    [d && say(`${d} gün`, `${d} d`), h && say(`${h} sa`, `${h} h`), m % 60 && say(`${m % 60} dk`, `${m % 60} min`)]
+      .filter(Boolean)
+      .join(" ") || say("0 dk", "0 min")
+  );
 }
 
 const pct = (v: number) => `${v >= 0 ? "+" : ""}${(v * 100).toFixed(2)}%`;

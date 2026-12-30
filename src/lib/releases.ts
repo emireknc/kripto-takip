@@ -6,13 +6,13 @@ export type ReleaseKind = "cpi" | "jobs" | "fomc";
 export const RELEASE_KINDS: ReleaseKind[] = ["cpi", "jobs", "fomc"];
 
 /**
- * Turkish name, and how many times its usual size the price movement was in the
+ * Turkish and English name, and how many times its usual size the price movement was in the
  * hour of the release (median of six coins, September 2022 to December 2026).
  */
-export const RELEASE_INFO: Record<ReleaseKind, { name: string; typical: number }> = {
-  cpi: { name: "ABD enflasyonu (TÜFE)", typical: 2.1 },
-  jobs: { name: "ABD tarım dışı istihdam", typical: 1.5 },
-  fomc: { name: "Fed faiz kararı", typical: 2.5 },
+export const RELEASE_INFO: Record<ReleaseKind, { name: [tr: string, en: string]; typical: number }> = {
+  cpi: { name: ["ABD enflasyonu (TÜFE)", "US inflation (CPI)"], typical: 2.1 },
+  jobs: { name: ["ABD tarım dışı istihdam", "US jobs report (non-farm payrolls)"], typical: 1.5 },
+  fomc: { name: ["Fed faiz kararı", "Fed interest rate decision"], typical: 2.5 },
 };
 
 export interface Release {

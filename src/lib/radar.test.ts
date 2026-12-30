@@ -89,3 +89,20 @@ describe("AI labels", () => {
     expect(() => parseLabels("no", [item])).toThrow();
   });
 });
+
+describe("marks in English", () => {
+  const now = Date.parse("2027-01-06T12:00:00Z");
+  const news = (ai: NewsItem["ai"]): NewsItem => ({
+    title: "SEC sues Solana Labs", summary: "", source: "CoinDesk", url: "https://example.com/1", time: now - 1000, sentiment: "down", ai,
+  });
+  it("keeps the original headline and the English reason", () => {
+    const ai = { title: "SEC dava açtı", reason: "Dava satış getirebilir.", reasonEn: "The lawsuit may bring selling.", impact: 3 as const };
+    expect(newsMarks([news(ai)], ["SOL"], now, "en")[0]).toMatchObject({ title: "SEC sues Solana Labs", note: "The lawsuit may bring selling." });
+    expect(newsMarks([news(ai)], ["SOL"], now)[0]).toMatchObject({ title: "SEC dava açtı", note: "Dava satış getirebilir." });
+  });
+  it("has no Turkish left in the calendar", async () => {
+    const marks = await releaseMarks(now, [entry("FOMC Meeting Minutes", "2027-01-06T14:00:00-05:00", "", "1")], async () => ({}), "en");
+    expect(marks.length).toBeGreaterThan(1);
+    expect(JSON.stringify(marks)).not.toMatch(/[çğıöşüÇĞİÖŞÜ]/);
+  });
+});

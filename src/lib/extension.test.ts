@@ -55,3 +55,9 @@ describe("messages from the extension", () => {
     );
   });
 });
+
+it("speaks Turkish unless the extension says English", () => {
+  expect(parseState(message)?.lang).toBe("tr");
+  expect(parseState({ ...message, lang: "en" })?.lang).toBe("en");
+  expect(parseState({ ...message, lang: "<b>" })?.lang).toBe("tr");
+});

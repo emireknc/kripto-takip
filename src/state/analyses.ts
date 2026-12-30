@@ -1,3 +1,4 @@
+import { say } from "@/lib/lang";
 import { useEffect } from "react";
 import { loadAnalysis, type Analysis, type AnalysisTimeframe } from "@/lib/analysis";
 import { serverNow } from "@/lib/binance/api";
@@ -32,7 +33,7 @@ async function refresh(key: string) {
     // Closed candle not served yet: look again shortly instead of every tick.
     if (serverNow() > data.asOf + INTERVAL_MS[tf]) retryAt.set(key, Date.now() + 15_000);
   } catch (e) {
-    const error = e instanceof Error ? e.message : "Analiz yüklenemedi.";
+    const error = e instanceof Error ? e.message : say("Analiz yüklenemedi.", "The analysis could not be loaded.");
     analyses.set((p) => ({ ...p, [key]: { ...p[key], error } }));
     retryAt.set(key, Date.now() + 20_000);
   } finally {

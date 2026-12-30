@@ -1,0 +1,8 @@
+{
+  "name": {
+    "message": "Kripto Takip: risk panel for CoinGlass™"
+  },
+  "description": {
+    "message": "Reads the Long/Short box you draw on CoinGlass Legend and shows its risk beside it. Places no orders."
+  }
+}

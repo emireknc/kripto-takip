@@ -1,3 +1,4 @@
+import { say } from "./lang";
 import { fundingHours, loadClosedKlines, loadFunding, loadLongShortRatio, loadOpenInterest } from "./binance/api";
 import { findLevels, type Levels } from "./levels";
 import {
@@ -51,7 +52,7 @@ export async function loadAnalysis(coin: Coin, tf: AnalysisTimeframe): Promise<A
     openInterest: openInterestReading(candles, oi),
     crowd: crowdReading({ funding8h: funding && hours ? (funding.rate * 8) / hours : null, ratios }),
   });
-  if (!score || i < 0) throw new Error("Analiz için yeterli mum verisi yok.");
+  if (!score || i < 0) throw new Error(say("Analiz için yeterli mum verisi yok.", "Not enough candles for the analysis."));
   const levels = findLevels(candles);
   const price = candles[i].close;
   return {

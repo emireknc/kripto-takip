@@ -80,3 +80,21 @@ describe("risk calculator", () => {
     expect(calculateRisk({ ...base, stop: null })!.stopLoss).toBeNull();
   });
 });
+
+describe("gain at the target", () => {
+  const base = { side: "long" as const, entry: 100, leverage: 10, margin: 50, stop: 95, mmr: 0.005, fee: 0.0005 };
+
+  it("takes off both fees and says how often such a trade must win", () => {
+    const r = calculateRisk({ ...base, target: 110 })!;
+    expect(r.profit).toBeCloseTo(50 - 0.25 - 0.275);
+    expect(r.breakEven).toBeCloseTo(25.4875 / (25.4875 + 49.475));
+    expect(calculateRisk({ ...base, side: "short", stop: 105, target: 90 })!.profit).toBeCloseTo(50 - 0.25 - 0.225);
+  });
+
+  it("says nothing without a target, or with one on the wrong side", () => {
+    expect(calculateRisk(base)).toMatchObject({ profit: null, breakEven: null });
+    expect(calculateRisk({ ...base, target: 90 })).toMatchObject({ profit: null, breakEven: null });
+    // The fees eat up a target this near.
+    expect(calculateRisk({ ...base, target: 100.05 })!.breakEven).toBeNull();
+  });
+});

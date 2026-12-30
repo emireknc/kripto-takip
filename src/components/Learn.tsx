@@ -4,9 +4,10 @@ import Link from "next/link";
 import { FORECAST, LEARN } from "@/config/analysis";
 import type { AnalysisTimeframe } from "@/lib/analysis";
 import { duration } from "@/lib/drawings";
-import { day, eventTime, price } from "@/lib/format";
+import { day, eventTime, pct, price } from "@/lib/format";
 import type { Forecast } from "@/lib/forecast";
 import { lessons } from "@/lib/journal";
+import { say } from "@/lib/lang";
 import type { Learned, Plan } from "@/lib/learn";
 import { RELEASE_INFO, RELEASES } from "@/lib/releases";
 import { useStore } from "@/lib/store";
@@ -18,7 +19,7 @@ import { coins } from "@/state/market";
 import { watchlist } from "@/state/settings";
 import { Info, Message, Panel, useNow } from "./ui";
 
-const share = (v: number) => `%${Math.round(v * 100)}`;
+const share = (v: number) => pct(Math.round(v * 100));
 const signedR = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(2)}R`;
 const NAME = { long: "Long", short: "Short" } as const;
 
@@ -29,36 +30,56 @@ function lean(l: Learned): Plan | null {
 }
 
 const HowItLearns = () => (
-  <Info label="Site bunu nasıl öğreniyor?">
+  <Info label={say("Site bunu nasıl öğreniyor?", "How does the site learn this?")}>
     <p>
-      Coinin son {LEARN.candles.toLocaleString("en-US")} mumuna bakar. Her mumda “buradan girilseydi önce hedef mi, stop mu
-      gelirdi?” sorusunun cevabını öğrenir. Her mum kapanışında yeniden öğrenir.
+      {say(
+        `Coinin son ${LEARN.candles.toLocaleString("en-US")} mumuna bakar. Her mumda “buradan girilseydi önce hedef mi, stop mu gelirdi?” sorusunun cevabını öğrenir. Her mum kapanışında yeniden öğrenir.`,
+        `It looks at the coin’s last ${LEARN.candles.toLocaleString("en-US")} candles. For each one it learns the answer to “entering here, would the target or the stop have come first?”. It learns again at every candle close.`,
+      )}
     </p>
     <p>
-      Eski {share(LEARN.trainShare)} ile öğrenir, kalan yeni kısımla sınanır. Sınav dönemini öğrenirken hiç görmez. “Kanıtlandı”
-      yazması için sonucun şans payını aşması gerekir.
+      {say(
+        `Eski ${share(LEARN.trainShare)} ile öğrenir, kalan yeni kısımla sınanır. Sınav dönemini öğrenirken hiç görmez. “Kanıtlandı” yazması için sonucun şans payını aşması gerekir.`,
+        `It learns from the older ${share(LEARN.trainShare)} and is tested on the newer rest, which it never sees while learning. “Proven” needs a result beyond what luck allows.`,
+      )}
     </p>
     <p>
-      Hedef {LEARN.targetAtr}, stop {LEARN.stopAtr} ortalama mum boyu (ATR) uzaklıktadır. Komisyon dahildir; funding ve fiyat
-      kayması dahil değildir. R, riske attığın tutardır.
+      {say(
+        `Hedef ${LEARN.targetAtr}, stop ${LEARN.stopAtr} ortalama mum boyu (ATR) uzaklıktadır. Komisyon dahildir; funding ve fiyat kayması dahil değildir. R, riske attığın tutardır.`,
+        `The target is ${LEARN.targetAtr} and the stop ${LEARN.stopAtr} average candles (ATR) away. Fees are included; funding and slippage are not. R is the amount you risk.`,
+      )}
     </p>
     <p>
-      Aralık, coinin son günlerde ne kadar oynadığına göre daralır veya genişler. 1h ve üstünde günün saatini ve hafta sonunu da
-      öğrenir.
+      {say(
+        "Aralık, coinin son günlerde ne kadar oynadığına göre daralır veya genişler. 1h ve üstünde günün saatini ve hafta sonunu da öğrenir.",
+        "The range narrows or widens with how much the coin moved in recent days. From 1h up it also learns the hour of the day and the weekend.",
+      )}
     </p>
     <p>
-      ABD enflasyonu, istihdamı ve Fed faiz kararı aralığın içine düşüyorsa aralık buna göre genişler (1d hariç). 5m grafikte bu
-      saatlerde aralık yine de sık aşılır.
+      {say(
+        "ABD enflasyonu, istihdamı ve Fed faiz kararı aralığın içine düşüyorsa aralık buna göre genişler (1d hariç). 5m grafikte bu saatlerde aralık yine de sık aşılır.",
+        "When US inflation, jobs or a Fed rate decision falls inside the range, it widens for that (except on 1d). On the 5m chart it is still often broken at those hours.",
+      )}
     </p>
     <p>
-      Grafikteki kesikli çizgiler, geçmişte şu ana en çok benzeyen anlardan sonra yükselenlerin ve düşenlerin orta değeridir.
-      Fiyat bu çizgiyi adım adım izlemez.
+      {say(
+        "Grafikteki kesikli çizgiler, geçmişte şu ana en çok benzeyen anlardan sonra yükselenlerin ve düşenlerin orta değeridir. Fiyat bu çizgiyi adım adım izlemez.",
+        "The dashed lines on the site’s chart are the middle of what rose and what fell after the most similar moments in the past. The price does not follow them step by step.",
+      )}
     </p>
-    <p>Haberler modele girmez: denemede tahmini belirgin iyileştirmedi. Haberlerin etkisi işlem günlüğünde izlenir.</p>
+    <p>
+      {say(
+        "Haberler modele girmez: denemede tahmini belirgin iyileştirmedi. Haberlerin etkisi işlem günlüğünde izlenir.",
+        "News is not part of the model: in a test it did not clearly improve the estimate. Its effect is followed in the trade journal.",
+      )}
+    </p>
   </Info>
 );
 
-function PlanCard({ plan, coin, tf, asOf }: { plan: Plan; coin: Coin; tf: AnalysisTimeframe; asOf: number }) {
+type PlanProps = { plan: Plan; coin: Coin; tf: AnalysisTimeframe; asOf: number; framed?: boolean };
+
+/** `framed`: inside the extension, where the site's own chart cannot be seen. */
+function PlanCard({ plan, coin, tf, asOf, framed }: PlanProps) {
   const { exam } = plan;
   const lines = useStore(drawings)[coin.id] ?? [];
   const mine = lessons(useStore(journal).filter((t) => t.side === plan.side)).all;
@@ -88,43 +109,61 @@ function PlanCard({ plan, coin, tf, asOf }: { plan: Plan; coin: Coin; tf: Analys
   return (
     <li className="border-t border-line p-3 text-sm">
       <div className="flex items-center gap-3">
-        <strong className={plan.side === "long" ? "text-up" : "text-down"}>{NAME[plan.side]} girilirse</strong>
+        <strong className={plan.side === "long" ? "text-up" : "text-down"}>
+          {say(`${NAME[plan.side]} girilirse`, `If you go ${plan.side}`)}
+        </strong>
         <span className={`text-xs font-semibold ${exam.proven ? "text-up" : "text-warn"}`}>
-          {exam.proven ? "Sınavda kanıtlandı" : "Kanıtlanmadı"}
+          {exam.proven ? say("Sınavda kanıtlandı", "Proven in the test") : say("Kanıtlanmadı", "Not proven")}
         </span>
-        <button onClick={draw} className="chip ml-auto text-accent">
-          Grafiğe çiz
-        </button>
+        {!framed && (
+          <button onClick={draw} className="chip ml-auto text-accent">
+            Grafiğe çiz
+          </button>
+        )}
       </div>
       <dl className="mt-1 grid grid-cols-3 gap-2">
         {(
           [
-            ["Giriş", plan.entry, ""],
-            ["Hedef", plan.target, "text-up"],
+            [say("Giriş", "Entry"), plan.entry, ""],
+            [say("Hedef", "Target"), plan.target, "text-up"],
             ["Stop", plan.stop, "text-down"],
           ] as const
         ).map(([label, value, tone]) => (
           <div key={label}>
-            <dt className="text-xs text-muted">{label} (yaklaşık)</dt>
+            <dt className="text-xs text-muted">
+              {label} {say("(yaklaşık)", "(about)")}
+            </dt>
             <dd className={`num font-semibold ${tone}`}>{price(value, coin.decimals)}</dd>
           </div>
         ))}
       </dl>
       <p className="mt-2 text-muted">
-        Hedefin stoptan önce gelme ihtimali tahmini {share(plan.probability)}. Komisyonla başa baş için en az{" "}
-        {share(plan.breakEven)} gerekir.
+        {say(
+          `Hedefin stoptan önce gelme ihtimali tahmini ${share(plan.probability)}. Komisyonla başa baş için en az ${share(plan.breakEven)} gerekir.`,
+          `Estimated chance that the target comes before the stop: ${share(plan.probability)}. Breaking even after fees needs at least ${share(plan.breakEven)}.`,
+        )}
       </p>
       <p className="mt-1 text-muted">
         {exam.trades
-          ? `Sınavda ${exam.trades} işlem çıktı, ${share(exam.winRate!)} kazandı, işlem başına ortalama ${signedR(exam.averageR!)}.`
-          : "Sınav döneminde bu yönde hiç işlem çıkmadı."}
+          ? say(
+              `Sınavda ${exam.trades} işlem çıktı, ${share(exam.winRate!)} kazandı, işlem başına ortalama ${signedR(exam.averageR!)}.`,
+              `The test had ${exam.trades} trades, ${share(exam.winRate!)} won, ${signedR(exam.averageR!)} per trade on average.`,
+            )
+          : say("Sınav döneminde bu yönde hiç işlem çıkmadı.", "The test period had no trades on this side.")}
       </p>
       {mine && (
         <p className="mt-1">
-          Senin {plan.side} işlemlerin: {mine.trades} sonuç, {share(mine.winRate)} kazandı, ortalama {signedR(mine.averageR)}.
+          {say(
+            `Senin ${plan.side} işlemlerin: ${mine.trades} sonuç, ${share(mine.winRate)} kazandı, ortalama ${signedR(mine.averageR)}.`,
+            `Your ${plan.side} trades: ${mine.trades} results, ${share(mine.winRate)} won, ${signedR(mine.averageR)} on average.`,
+          )}
         </p>
       )}
-      {inTheWay.length > 0 && <p className="mt-1">Hedefe giderken senin çizgilerin var: {inTheWay.join(", ")}.</p>}
+      {inTheWay.length > 0 && (
+        <p className="mt-1">
+          {say("Hedefe giderken senin çizgilerin var", "Your own lines on the way to the target")}: {inTheWay.join(", ")}.
+        </p>
+      )}
     </li>
   );
 }
@@ -135,30 +174,36 @@ function ForecastSection({ forecast: f, coin, tf }: { forecast: Forecast; coin: 
   const span = duration(FORECAST.horizon * INTERVAL_MS[tf]);
   return (
     <div className="border-t border-line p-3 text-sm">
-      <h3 className="font-semibold">Buradan nereye gidebilir?</h3>
+      <h3 className="font-semibold">{say("Buradan nereye gidebilir?", "Where can it go from here?")}</h3>
       <p className="mt-1 text-muted">
-        Geçmişte şu ana en çok benzeyen {f.matches} an bulundu. {span} sonra {f.rose} tanesinde fiyat yükselmiş,{" "}
-        {f.matches - f.rose} tanesinde düşmüş.
+        {say(
+          `Geçmişte şu ana en çok benzeyen ${f.matches} an bulundu. ${span} sonra ${f.rose} tanesinde fiyat yükselmiş, ${f.matches - f.rose} tanesinde düşmüş.`,
+          `The ${f.matches} most similar moments in the past: ${span} later the price was higher in ${f.rose} and lower in ${f.matches - f.rose}.`,
+        )}
       </p>
       <dl className="mt-2 grid grid-cols-2 gap-2">
         {f.up && (
           <div>
-            <dt className="text-xs text-muted">Yükselirse, yaklaşık</dt>
+            <dt className="text-xs text-muted">{say("Yükselirse, yaklaşık", "If it rises, about")}</dt>
             <dd className="num font-semibold text-up">{price(f.up.at(-1)!, coin.decimals)}</dd>
           </div>
         )}
         {f.down && (
           <div>
-            <dt className="text-xs text-muted">Düşerse, yaklaşık</dt>
+            <dt className="text-xs text-muted">{say("Düşerse, yaklaşık", "If it falls, about")}</dt>
             <dd className="num font-semibold text-down">{price(f.down.at(-1)!, coin.decimals)}</dd>
           </div>
         )}
       </dl>
       <p className="mt-2">
-        Karne, son {exam.days} deneme: fiyat gri aralıkta {exam.inside} kez kaldı ({share(exam.inside / exam.days)}). Yönü{" "}
-        {exam.direction} kez bildi ({share(exam.direction / exam.days)}).{" "}
+        {say(
+          `Karne, son ${exam.days} deneme: fiyat gri aralıkta ${exam.inside} kez kaldı (${share(exam.inside / exam.days)}). Yönü ${exam.direction} kez bildi (${share(exam.direction / exam.days)}). `,
+          `Record of the last ${exam.days} tries: the price stayed in the range ${exam.inside} times (${share(exam.inside / exam.days)}). The side was right ${exam.direction} times (${share(exam.direction / exam.days)}). `,
+        )}
         <span className={exam.proven ? "text-up" : "text-warn"}>
-          {exam.proven ? "Yön sonucu şans payını aşıyor." : "Yön için yazı turadan iyi olduğu kanıtlanmadı."}
+          {exam.proven
+            ? say("Yön sonucu şans payını aşıyor.", "Its side results are beyond luck.")
+            : say("Yön için yazı turadan iyi olduğu kanıtlanmadı.", "For the side, it is not proven better than a coin toss.")}
         </span>
       </p>
     </div>
@@ -175,40 +220,53 @@ function ReleaseWarning() {
   return soon.map(({ kind, time }) => (
     <p key={time} role="status" className="border-b border-line bg-warn/10 px-3 py-2 text-sm">
       <strong className="text-warn">
-        {eventTime(time)}: {RELEASE_INFO[kind].name}.
+        {eventTime(time)}: {say(...RELEASE_INFO[kind].name)}.
       </strong>{" "}
-      Geçmişte bu saatte fiyat normalin yaklaşık {RELEASE_INFO[kind].typical.toLocaleString("tr")} katı oynadı. Yakın stoplar
-      kolayca çalışabilir.
+      {say(
+        `Geçmişte bu saatte fiyat normalin yaklaşık ${RELEASE_INFO[kind].typical.toLocaleString("tr")} katı oynadı. Yakın stoplar kolayca çalışabilir.`,
+        `In the past the price moved about ${RELEASE_INFO[kind].typical} times its usual size at this hour. Tight stops are easily hit.`,
+      )}
     </p>
   ));
 }
 
 /** Remount with a key when the timeframe changes. */
-export function LearnPanel({ coin, tf }: { coin: Coin; tf: AnalysisTimeframe }) {
+export function LearnPanel({ coin, tf, framed }: { coin: Coin; tf: AnalysisTimeframe; framed?: boolean }) {
   const { data, error } = useLearned([coin], tf)[coin.id];
   const best = data && lean(data);
   return (
-    <Panel title="Öğrenen öneri" note={`${tf}, tahmini`} action={<HowItLearns />}>
+    <Panel
+      title={say("Öğrenen öneri", "Learned estimate")}
+      note={`${tf}, ${say("tahmini", "estimate")}`}
+      action={<HowItLearns />}
+    >
       <ReleaseWarning />
       {error && (
         <Message error>
-          Geçmiş veri {data ? "güncellenemedi" : "yüklenemedi"}: {error} Yeniden deneniyor.
+          {data
+            ? say("Geçmiş veri güncellenemedi", "The history could not be updated")
+            : say("Geçmiş veri yüklenemedi", "The history could not be loaded")}
+          : {error} {say("Yeniden deneniyor.", "Trying again.")}
         </Message>
       )}
       {data === undefined ? (
-        !error && <Message>Coinin geçmişinden öğreniliyor…</Message>
+        !error && <Message>{say("Coinin geçmişinden öğreniliyor…", "Learning from the coin’s past…")}</Message>
       ) : data === null ? (
-        <Message>Bu coinin geçmişi öğrenmek için çok kısa.</Message>
+        <Message>{say("Bu coinin geçmişi öğrenmek için çok kısa.", "This coin’s history is too short to learn from.")}</Message>
       ) : (
         <>
           <div className="p-3">
-            <h3 className="text-sm font-semibold">Fiyat büyük ihtimalle nerede olur?</h3>
+            <h3 className="text-sm font-semibold">
+              {say("Fiyat büyük ihtimalle nerede olur?", "Where will the price most likely be?")}
+            </h3>
             <table className="mt-1 w-full text-sm">
               <thead className="text-xs text-muted">
                 <tr>
-                  <th className="py-1 text-left font-normal">Süre</th>
-                  <th className="text-right font-normal">{share(LEARN.coverage)} ihtimalli aralık</th>
-                  <th className="text-right font-normal">Sınavda</th>
+                  <th className="py-1 text-left font-normal">{say("Süre", "Time")}</th>
+                  <th className="text-right font-normal">
+                    {say(`${share(LEARN.coverage)} ihtimalli aralık`, `Range with ${share(LEARN.coverage)} chance`)}
+                  </th>
+                  <th className="text-right font-normal">{say("Sınavda", "In the test")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -218,37 +276,55 @@ export function LearnPanel({ coin, tf }: { coin: Coin; tf: AnalysisTimeframe }) 
                     <td className="num text-right">
                       {price(r.low, coin.decimals)} – {price(r.high, coin.decimals)}
                     </td>
-                    <td className="num text-right text-muted">{share(r.held)} tuttu</td>
+                    <td className="num text-right text-muted">
+                      {share(r.held)} {say("tuttu", "held")}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
             {data.ranges.some((r) => r.model) && (
               <p className="mt-1 text-xs text-muted">
+                {say(
+                  "Öğrenen modelin hesapladığı, sınavı geçen aralıklar",
+                  "Ranges from the learning model, which passed the test",
+                )}
+                :{" "}
                 {data.ranges
                   .filter((r) => r.model)
                   .map((r) => duration(r.candles * INTERVAL_MS[tf]))
-                  .join(" ve ")}{" "}
-                aralığını, sınavı geçen öğrenen model hesapladı.
+                  .join(", ")}
+                .
               </p>
             )}
           </div>
           {data.forecast && <ForecastSection forecast={data.forecast} coin={coin} tf={tf} />}
           <p className="border-t border-line p-3 text-sm">
             {!best
-              ? "Model şu an iki yönde de girişe değer bir durum görmüyor."
+              ? say(
+                  "Model şu an iki yönde de girişe değer bir durum görmüyor.",
+                  "The model sees no worthwhile entry on either side now.",
+                )
               : best.exam.proven
-                ? `Model ${best.side} tarafını öne çıkarıyor ve bu yön sınavda işe yaradı.`
-                : `Model hafifçe ${best.side} tarafına bakıyor, ama bu yönde işe yaradığı kanıtlanmadı. Tek başına işlem sebebi olmasın.`}
+                ? say(
+                    `Model ${best.side} tarafını öne çıkarıyor ve bu yön sınavda işe yaradı.`,
+                    `The model favours the ${best.side} side, and that side worked in the test.`,
+                  )
+                : say(
+                    `Model hafifçe ${best.side} tarafına bakıyor, ama bu yönde işe yaradığı kanıtlanmadı. Tek başına işlem sebebi olmasın.`,
+                    `The model leans slightly ${best.side}, but it is not proven to work on that side. Never a reason to trade on its own.`,
+                  )}
           </p>
           <ul>
             {[data.plans.long, data.plans.short].map((p) => (
-              <PlanCard key={p.side} plan={p} coin={coin} tf={tf} asOf={data.asOf} />
+              <PlanCard key={p.side} plan={p} coin={coin} tf={tf} asOf={data.asOf} framed={framed} />
             ))}
           </ul>
           <p className="border-t border-line p-3 text-xs text-muted">
-            {day(data.from)} tarihinden beri {data.samples.toLocaleString("en-US")} mumdan öğrenildi, sınav {day(data.examFrom)}{" "}
-            sonrasıyla yapıldı. Geçmiş sonuç geleceği garanti etmez, yatırım tavsiyesi değildir.
+            {say(
+              `${day(data.from)} tarihinden beri ${data.samples.toLocaleString("en-US")} mumdan öğrenildi, sınav ${day(data.examFrom)} sonrasıyla yapıldı. Geçmiş sonuç geleceği garanti etmez, yatırım tavsiyesi değildir.`,
+              `Learned from ${data.samples.toLocaleString("en-US")} candles since ${day(data.from)} and tested on those after ${day(data.examFrom)}. Past results guarantee nothing; this is not investment advice.`,
+            )}
           </p>
         </>
       )}

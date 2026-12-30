@@ -1,3 +1,4 @@
+import { say } from "@/lib/lang";
 import type { AnalysisTimeframe } from "@/lib/analysis";
 import { serverNow } from "@/lib/binance/api";
 import type { Drawing } from "@/lib/drawings";
@@ -84,7 +85,7 @@ async function sync() {
 
 /** Writes a long or short box down. Returns a message when it cannot. */
 export function addTrade(coin: Coin, d: Drawing): Trade | string {
-  if (d.tool !== "long" && d.tool !== "short") return "Bu çizim bir pozisyon değil.";
+  if (d.tool !== "long" && d.tool !== "short") return say("Bu çizim bir pozisyon değil.", "This drawing is not a position.");
   const [entry, target, stop] = d.points.map((p) => p.p);
   return addPosition(coin, { side: d.tool, entry, target, stop });
 }
@@ -123,14 +124,14 @@ export function addPosition(coin: Coin, position: Position): Trade | string {
   const { side, entry, target, stop, tools, lines, leverage, liquidation, tf = "15m", entered } = position;
   const wrong = problem(side, entry, target, stop);
   if (wrong) return wrong;
-  if (isFollowed(journal.get(), { coinId: coin.id, side, entry, target, stop })) return "Bu işlem zaten günlükte ve izleniyor.";
+  if (isFollowed(journal.get(), { coinId: coin.id, side, entry, target, stop })) return say("Bu işlem zaten günlükte ve izleniyor.", "This trade is already in the journal and being followed.");
   const now = serverNow();
   const score = analyses.get()[analysisKey(coin.id, "15m")]?.data?.score;
   const items = news.get().data?.items;
   const about = items && summarizeDay(items, now, [coin.base]).coins[0];
   const last = getTicker(coin.id)?.price;
   const over = entered && last !== undefined ? alreadyOver(side, target, stop, last, liquidation) : null;
-  if (over) return `Günlüğe eklenmedi. ${over}`;
+  if (over) return say(`Günlüğe eklenmedi. ${over}`, `Not added to the journal. ${over}`);
   // At the market counts as in, too.
   const inNow = entered || (last !== undefined && Math.abs(last / entry - 1) < 0.001);
   const trade: Trade = {
@@ -192,8 +193,8 @@ async function check() {
         void sync();
         const r = resultR(next) ?? 0;
         void notify(
-          `${t.base} ${t.side} ${next.status === "target" ? "hedefe ulaştı" : next.status === "liquidated" ? "likide oldu (tahmini)" : "stop oldu"}`,
-          `${price(next.exit!, t.decimals)}, sonuç ${r > 0 ? "+" : ""}${r.toFixed(2)}R`,
+          `${t.base} ${t.side} ${next.status === "target" ? say("hedefe ulaştı", "reached its target") : next.status === "liquidated" ? say("likide oldu (tahmini)", "was liquidated (estimate)") : say("stop oldu", "hit its stop")}`,
+          `${price(next.exit!, t.decimals)}${say(", sonuç", ", result")} ${r > 0 ? "+" : ""}${r.toFixed(2)}R`,
         );
       }
     } catch {

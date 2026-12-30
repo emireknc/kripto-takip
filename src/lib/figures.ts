@@ -1,3 +1,4 @@
+import type { Lang } from "./lang";
 import type { ReleaseKind } from "./releases";
 
 /** One published number: what was expected, what it was before, what it turned out to be. */
@@ -18,25 +19,25 @@ export interface WeekEntry {
   previous: string;
 }
 
-/** Turkish names of the numbers in each release, by their name in the weekly calendar. */
-const PARTS: Record<ReleaseKind, [string, string][]> = {
+/** Turkish and English names of the numbers in each release, by their name in the weekly calendar. */
+const PARTS: Record<ReleaseKind, [title: string, tr: string, en: string][]> = {
   cpi: [
-    ["CPI m/m", "Aylık enflasyon"],
-    ["Core CPI m/m", "Çekirdek, aylık"],
-    ["CPI y/y", "Yıllık enflasyon"],
+    ["CPI m/m", "Aylık enflasyon", "Inflation, month"],
+    ["Core CPI m/m", "Çekirdek, aylık", "Core, month"],
+    ["CPI y/y", "Yıllık enflasyon", "Inflation, year"],
   ],
   jobs: [
-    ["Non-Farm Employment Change", "Yeni istihdam"],
-    ["Unemployment Rate", "İşsizlik oranı"],
+    ["Non-Farm Employment Change", "Yeni istihdam", "New jobs"],
+    ["Unemployment Rate", "İşsizlik oranı", "Unemployment rate"],
   ],
-  fomc: [["Federal Funds Rate", "Faiz (üst sınır)"]],
+  fomc: [["Federal Funds Rate", "Faiz (üst sınır)", "Rate (upper limit)"]],
 };
 
-export const figuresOf = (kind: ReleaseKind, week: WeekEntry[], actual: Record<string, string>): Figure[] =>
-  PARTS[kind].flatMap(([title, name]) => {
+export const figuresOf = (kind: ReleaseKind, week: WeekEntry[], actual: Record<string, string>, lang: Lang = "tr"): Figure[] =>
+  PARTS[kind].flatMap(([title, tr, en]) => {
     const entry = week.find((e) => e.country === "USD" && e.title === title);
     const figure = {
-      name,
+      name: lang === "en" ? en : tr,
       ...(entry?.forecast && { expected: entry.forecast }),
       ...(entry?.previous && { previous: entry.previous }),
       ...(actual[title] && { actual: actual[title] }),
