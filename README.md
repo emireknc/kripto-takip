@@ -4,7 +4,7 @@ A Turkish-language site for following Binance USDT pairs: live charts with drawi
 
 ## Setup
 
-Needs Node.js 20.9 or newer. There are no environment variables.
+Needs Node.js 20.9 or newer. It runs without environment variables; the optional ones are `SUPABASE_SECRET_KEY` (live record, journal, news labels), `GEMINI_API_KEY` and `GROQ_API_KEY` (AI labels for news).
 
 ```
 npm install
@@ -32,7 +32,10 @@ npx vercel --prod
 | `src/config/analysis.ts` | Every weight, threshold and assumption |
 | `src/lib/` | Indicators, levels, score, backtest, liquidation maths, with tests |
 | `src/lib/binance/` | REST client (back-off, request limit) and WebSocket client (reconnect) |
-| `src/lib/news/sentiment.ts` | `analyzeSentiment()`: replace its body to connect an AI model |
+| `src/lib/ai.ts` | The chain of free AI models: when one is out of quota the next answers |
+| `src/lib/news/labels.ts` | AI labels for news (Turkish title, effect, reason), kept in Supabase; without a key or table the keyword rules stay |
+| `src/lib/news/sentiment.ts` | `analyzeSentiment()`: the keyword rules |
+| `src/lib/radar.ts`, `src/lib/figures.ts` | The marks under the CoinGlass chart: calendar dates, expected and published figures, news per coin |
 | `src/lib/news/digest.ts` | `summarizeDay()`: the daily summary; replace its body to connect an AI model |
 | `src/lib/learn.ts` | Learned suggestions and price ranges, run in `learn.worker.ts` |
 | `src/lib/volatility.ts` | Learns how large the next moves are likely to be, for the ranges |
@@ -61,7 +64,10 @@ npx vercel --prod
 - Only a change in `extension/` needs a new install, so keep that folder small and leave it alone. The panel compares the installed version with `extension/manifest.json` and asks for an update only then.
 - The package carries a copy of `app.js` for when the site's file cannot be loaded, for example if CoinGlass starts to forbid scripts from elsewhere.
 - `app.js` reads the coin, the interval and the visitor's own drawings from CoinGlass Legend's React state. That is not a public interface: a change on their side breaks it, and the panel then says so. It does not read CoinGlass market data; their terms forbid bulk extraction.
-- It shows `/eklenti/panel` in a frame: as a small card beside the pointer when a Long/Short box is drawn or clicked, and as the full panel on request. It is one frame in two sizes, so prices, estimates and the journal load once.
+- It shows `/eklenti/panel` in a frame: as a small card beside the pointer when a Long/Short box is drawn or clicked, and as the full panel on request. Each has a frame of its own, so the card also appears while the panel is open.
+- Yellow marks above the date line come from `/api/radar?coins=…` every five minutes: calendar dates up to the end of `events.json` and news about the coin on screen and the followed ones. The followed coins and the choices stay in CoinGlass's local storage under `kripto-takip.v1`.
+- The button for following a coin stands in a row that `app.js` adds inside CoinGlass's coin box, where the page has nothing to click. Without that box it moves to the bottom right.
+- What someone types at the end of the guide goes to the `wishes` table through `/api/wish`. Until that works it waits in the browser and is sent again on the next visit.
 - `bridge.js` hands the journal code straight to that frame. `app.js` runs inside the CoinGlass page, so it never gets the code.
 - Each saved trade also stores what cannot be found later: the other drawings with their positions, the leverage, the timeframe and the densest liquidation zones. Nothing learns from these yet; that needs a few hundred finished trades.
 - Nothing is saved until the visitor presses the save button. Journals are stored in the `trades` table under a random code that acts as the key: whoever has the code can read and change that journal.
@@ -78,13 +84,15 @@ Binance is called directly from the visitor's browser, except for the server's l
 - Spot streams (`wss://stream.binance.com:9443/stream`): klines, mini tickers
 - News RSS, read on the server and cached for 150 seconds: CoinDesk, Cointelegraph, Decrypt, CryptoSlate, The Block, Bitcoin Magazine
 - News translation, only when the visitor presses the button: MyMemory (`api.mymemory.translated.net`), called from the browser without a key
+- Figures: Forex Factory's export for this week (forecasts and previous values), BLS public API and the Fed's statement page (published values), read on the server without a key
+- AI labels for news, only with a key: Google Gemini, then Groq; news texts are sent, nothing about visitors
 - Calendar: Federal Reserve, BEA, and the White House schedule of principal economic indicators for 2027 (CPI and employment)
 
 ### The shared live record
 
 Supabase calls `POST /api/scorecard/run` every hour. Once per four hours the site then checks finished estimates and writes new 1h ones for the 8 coins in `src/config/server.ts`; other calls only follow journal trades not looked at in the last ten minutes, so the open address cannot be used to waste processor time. Visitors read the result from `/api/scorecard`.
 
-To set it up again: run `supabase/schema.sql` in the SQL editor, set the project address in `src/config/server.ts`, add the project's secret key to Vercel as `SUPABASE_SECRET_KEY`, deploy, then run `supabase/schedule.sql`. The tables hold no personal data and are closed to the public key.
+To set it up again: run `supabase/schema.sql` in the SQL editor, set the project address in `src/config/server.ts`, add the project's secret key to Vercel as `SUPABASE_SECRET_KEY`, deploy, then run `supabase/schedule.sql`. `supabase/news.sql` adds the tables for news labels and wishes. The tables hold no personal data and are closed to the public key.
 
 ### Editing the calendar
 
@@ -153,6 +161,7 @@ python lab/shadow.py backtest <folder> 365   # about 5 minutes
 - Scrolling back loads older candles, up to about 12,000 per timeframe.
 - Drawings are saved in the browser per coin and shown on every timeframe. Clearing the browser's site data deletes them, and they do not sync between devices. Undo works until the page is reloaded.
 - The daily summary groups headlines by keywords and attaches a fixed, general sentence about the possible effect. It does not understand the news and is not a forecast.
+- The notes about events (hacks, delistings, listings, unlocks) follow published event studies collected with Gemini in December 2026 and not checked again here. Scheduled releases move prices both ways: they are warnings, not directions. News that no model has read is shown as not yet interpreted.
 - Suggestions follow the coins opened on this site in the last 7 days, not real trades: the site has no access to a Binance account. Only the 20 busiest futures coins are checked.
 - Coins with a futures market show futures only; there is no switch to their spot chart.
 - The risk calculator does not know the exact maintenance margin tier of each coin, because Binance requires an account for it. The rate can be edited.

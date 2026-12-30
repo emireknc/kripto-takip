@@ -7,7 +7,7 @@ export default function Page() {
   return (
     <div className="mx-auto max-w-3xl space-y-3">
       <h1 className="text-lg font-bold">Eklenti gizlilik bildirimi</h1>
-      <p className="text-sm text-muted">Son güncelleme: 29 Aralık 2026. English version below.</p>
+      <p className="text-sm text-muted">Son güncelleme: 31 Aralık 2026. English version below.</p>
       <Panel title="Türkçe">
         <ul className="list-disc space-y-2 p-3 pl-8">
           <li>
@@ -18,6 +18,11 @@ export default function Page() {
             <strong>Ne saklar?</strong> “Günlüğe ekle”ye basarsan o işlemi: coin, yön, giriş, hedef, stop, yazdığın çıkış fiyatı, kaldıraç, tahmini likidasyon fiyatı, saat, zaman dilimi,
             diğer çizimlerin türü ve yeri, o anki yön puanı, haber havası ve likidasyon bölgeleri. Rastgele bir kodla sunucumuza
             yazılır. Adın, e-postan veya hesabın bu kayda eklenmez.
+          </li>
+          <li>
+            <strong>Listen ve seçimlerin:</strong> Listene eklediğin coinler ve hangi coinleri görmek istediğin yalnızca tarayıcında durur.
+            Haberlerini getirmek için coinlerin adı sunucumuza sorulur, kaydedilmez. Eğitimin sonunda bir istek yazarsan yalnızca o
+            yazı sunucumuza kaydedilir.
           </li>
           <li>
             <strong>Ne için?</strong> İşlemin sonucunu izlemek, sana kendi istatistiklerini göstermek ve ileride bunlardan öğrenen bir
@@ -32,7 +37,7 @@ export default function Page() {
           </li>
           <li>
             <strong>Bağlandığı yerler:</strong> Eklentinin güncel kodu ve panel bu siteden gelir, fiyatları tarayıcından doğrudan Binance’ten alır. “Türkçeye
-            çevir”e basarsan haber metni MyMemory’ye gider. Her internet sitesi gibi bu hizmetler de IP adresini görebilir.
+            çevir”e basarsan haber metni MyMemory’ye gider. Haberleri yorumlamak için sunucumuz haber metinlerini bir yapay zekâ hizmetine (Google Gemini ya da Groq) gönderebilir; seninle ilgili hiçbir bilgi gitmez. Her internet sitesi gibi bu hizmetler de IP adresini görebilir.
           </li>
         </ul>
       </Panel>
@@ -48,6 +53,10 @@ export default function Page() {
             liquidation zones at that moment. It is stored on our server under a random code, without your name, email or account.
           </li>
           <li>
+            <strong>Your list and choices</strong> stay in your browser. To fetch news, the names of those coins are asked from our
+            server and not stored. If you type a wish at the end of the guide, only that text is stored on our server.
+          </li>
+          <li>
             <strong>Purpose:</strong> to follow the result, show you your own statistics and later build a tool that learns from them. It
             is not sold or used for advertising.
           </li>
@@ -60,7 +69,7 @@ export default function Page() {
           </li>
           <li>
             <strong>Connects to</strong> this site for its current code and the panel, and to Binance for prices. If you press the translate button, the news
-            text goes to MyMemory. Like any website, these services can see your IP address.
+            text goes to MyMemory. To label news, our server may send news texts, and nothing about you, to an AI service (Google Gemini or Groq). Like any website, these services can see your IP address.
           </li>
         </ul>
       </Panel>

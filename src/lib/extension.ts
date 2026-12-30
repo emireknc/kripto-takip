@@ -1,5 +1,6 @@
 import type { AnalysisTimeframe } from "./analysis";
 import { parseLines, UUID, type Line } from "./journal";
+import { WANTS, type Want } from "./scan";
 import type { Coin, Side } from "./types";
 
 /** The only page that may talk to the extension panel. */
@@ -24,6 +25,10 @@ export interface ChartState {
   position: { side: Side; entry: number; target: number; stop: number } | null;
   tools: string[];
   lines: Line[];
+  /** Coins the visitor follows on CoinGlass, by their short name; null for copies that do not send it. */
+  list: string[] | null;
+  /** Which coins they want suggested. */
+  wants: Want[];
 }
 
 const text = (v: unknown) => (typeof v === "string" ? v.slice(0, 40) : "");
@@ -57,6 +62,8 @@ export function parseState(raw: unknown): ChartState | null {
     position: good ? { side: p.side, entry: p.entry, target: p.target, stop: p.stop } : null,
     tools: Array.isArray(s.tools) ? s.tools.filter((t): t is string => typeof t === "string" && /^\w{1,40}$/.test(t)) : [],
     lines: parseLines(s.lines),
+    list: Array.isArray(s.list) ? s.list.filter((b): b is string => typeof b === "string" && /^[A-Z0-9]{1,20}$/.test(b)).slice(0, 50) : null,
+    wants: Array.isArray(s.wants) ? WANTS.filter((w) => (s.wants as unknown[]).includes(w)) : [...WANTS],
   };
 }
 

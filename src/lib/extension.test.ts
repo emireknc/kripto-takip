@@ -36,6 +36,11 @@ describe("messages from the extension", () => {
     expect(parseState({ ...message, view: "mini" })?.view).toBe("mini");
     expect(parseState({ ...message, view: "<b>" })?.view).toBe("full");
   });
+  it("reads the followed coins and the wishes, also from copies that send neither", () => {
+    expect(parseState(message)).toMatchObject({ list: null, wants: ["toSupport", "toResistance", "support", "resistance"] });
+    expect(parseState({ ...message, list: ["BTC", "<b>", 3], wants: ["support", "x"] })).toMatchObject({ list: ["BTC"], wants: ["support"] });
+    expect(parseState({ ...message, wants: [] })?.wants).toEqual([]);
+  });
   it("finds the pair on Binance", () => {
     const btc: Coin = { id: "BTCUSDT", base: "BTC", market: "futures", decimals: 1 };
     const byId = new Map([[btc.id, btc]]);

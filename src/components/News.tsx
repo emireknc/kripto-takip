@@ -33,6 +33,7 @@ function NewsRow({ item, tags, now }: { item: NewsItem; tags: string[]; now: num
   const [state, setState] = useState<"idle" | "loading" | "failed" | "quota">("idle");
   const shown = turkish && saved ? saved : item;
   const lang = shown === item ? "en" : "tr";
+  const titleLang = item.ai ? "tr" : lang;
 
   const translate = async () => {
     if (saved) return setTurkish(!turkish);
@@ -49,9 +50,10 @@ function NewsRow({ item, tags, now }: { item: NewsItem; tags: string[]; now: num
 
   return (
     <li className="border-b border-line p-3 last:border-0">
-      <a href={item.url} target="_blank" rel="noopener noreferrer" lang={lang} className="font-medium hover:underline">
-        {shown.title}
+      <a href={item.url} target="_blank" rel="noopener noreferrer" lang={titleLang} className="font-medium hover:underline">
+        {shown === item && item.ai ? item.ai.title : shown.title}
       </a>
+      {item.ai?.reason && <p className="mt-1 text-sm">{item.ai.reason}</p>}
       {shown.summary && (
         <p lang={lang} className="mt-1 line-clamp-3 text-sm text-muted">
           {shown.summary}
@@ -61,6 +63,7 @@ function NewsRow({ item, tags, now }: { item: NewsItem; tags: string[]; now: num
         <span className={`font-semibold ${LABEL[item.sentiment][1]}`}>{LABEL[item.sentiment][0]}</span>
         <span>{item.source}</span>
         {now > 0 && <span>{ago(item.time, now)}</span>}
+        {item.ai && <span>yapay zekâ yorumu</span>}
         {tags.length > 0 && <span>{tags.join(", ")}</span>}
         <button onClick={translate} disabled={state === "loading"} className="min-h-9 cursor-pointer text-accent hover:underline">
           {state === "loading" ? "Çevriliyor…" : lang === "tr" ? "Orijinalini göster" : "Türkçeye çevir"}

@@ -56,18 +56,18 @@
 
     function search(from) {
       const stack = from.map((fiber) => fiber.stateNode?.current ?? fiber);
-      let cells, workspaces;
+      let cells, workspaces, store;
       while (stack.length && !(cells && workspaces)) {
         const fiber = stack.pop();
         const props = fiber.memoizedProps;
         if (props && typeof props === "object") {
           if (props.cells?.cells instanceof Map) cells = props.cells.cells;
-          if (props.store?.state?.workspaces) workspaces = props.store.state;
+          if (props.store?.state?.workspaces) [store, workspaces] = [props.store, props.store.state];
         }
         if (fiber.sibling) stack.push(fiber.sibling);
         if (fiber.child) stack.push(fiber.child);
       }
-      return { cells, workspaces };
+      return { cells, workspaces, store };
     }
 
     /** Where a box is on the screen; null when that cannot be told, which only costs a nicer place for the card. */
@@ -84,12 +84,16 @@
     }
     const inside = (a, p) => !!a && p.x >= a.left && p.x <= a.right && p.y >= a.top && p.y <= a.bottom;
 
+    /** CoinGlass's own chart object, for the marks under it; null when it cannot be read. */
+    let canvas = null;
+
     /** null when the page is not built the way this extension knows. `click` is a point on the screen. */
     function readChart(click) {
       const { cells, workspaces } = find();
       const workspace = workspaces?.workspaces[workspaces.activeId];
       const chart = workspace?.charts?.find((c) => c.id === workspace.activeChart) ?? workspace?.charts?.[0];
       const layer = cells?.get(chart?.id)?.drawings;
+      canvas = layer?.chart ?? null;
       if (!chart?.instrument?.symbol || !Array.isArray(layer?.drawings)) return null;
       const positions = layer.drawings.filter((d) => SIDES[d.type]);
       // CoinGlass itself only reacts to a box's lines and dots; a click inside the box counts here too.
@@ -118,6 +122,19 @@
       };
     }
 
+    /** Shows another coin in the chart, the way the page's own coin list does. */
+    function openCoin(symbol, base) {
+      try {
+        const { workspaces, store } = find();
+        const workspace = workspaces.workspaces[workspaces.activeId];
+        const chart = workspace.charts.find((c) => c.id === workspace.activeChart) ?? workspace.charts[0];
+        store.setInstrument(workspaces.activeId, chart.id, { exchange: "Binance", symbol, symbolType: "Futures", baseAsset: base });
+      } catch {
+        // The page has changed: the site still has the coin.
+        window.open(`${SITE}/coin/${symbol}`, "_blank", "noopener");
+      }
+    }
+
     /** When the chart was last readable, or when this page was opened. */
     let since = Date.now();
     let path = "";
@@ -129,6 +146,7 @@
       if (/\/tv(\/|$)/.test(path)) return { status: "old" };
       if (!/\/legend(\/(?!about)|$)/.test(path)) return { status: "off" };
       let chart = null;
+      canvas = null;
       try {
         chart = readChart(click);
       } catch {
@@ -139,84 +157,264 @@
     }
 
 
-    // Showing: a small card beside the pointer when a Long/Short box is drawn or clicked, or the full panel at the
-    // bottom right.
-    /** What is on screen: nothing, the card ("mini") or the full panel ("full"). */
-    let view = null;
-    /** Keeps the frame loaded while there is a box, so the card opens at once. ✕ turns it off until the next click. */
+    // Remembered in this browser, on CoinGlass: the coins the visitor follows and what they want to be shown.
+    const KEY = "kripto-takip.v1";
+    const WANTS = ["toSupport", "toResistance", "support", "resistance"];
+    const mine = { list: [], wants: WANTS, learned: false, wish: "" };
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+      if (Array.isArray(saved.list)) mine.list = saved.list.filter((b) => typeof b === "string" && /^[A-Z0-9]{1,20}$/.test(b)).slice(0, 49);
+      if (Array.isArray(saved.wants)) mine.wants = WANTS.filter((w) => saved.wants.includes(w));
+      mine.learned = saved.learned === true;
+      if (typeof saved.wish === "string") mine.wish = saved.wish.slice(0, 500);
+    } catch {
+      // Unreadable: start again with nothing chosen.
+    }
+    function keep(change) {
+      Object.assign(mine, change);
+      try {
+        localStorage.setItem(KEY, JSON.stringify(mine));
+      } catch {
+        // Storage full or blocked: it still works until the page is reloaded.
+      }
+      draw();
+      send();
+    }
+    /** Sends what was typed at the end of the guide. It waits here until that works, so nobody is held up by it. */
+    async function sendWish() {
+      const wish = mine.wish;
+      if (!wish) return;
+      try {
+        const res = await fetch(`${SITE}/api/wish`, { method: "POST", body: wish, signal: AbortSignal.timeout(20_000) });
+        if (res.ok && mine.wish === wish) keep({ wish: "" });
+      } catch {
+        // Tried again on the next visit.
+      }
+    }
+    const follow = (base, on) => keep({ list: [...mine.list.filter((b) => b !== base), ...(on ? [base] : [])].slice(-49) });
+
+    // Showing: a small card beside the pointer when a Long/Short box is drawn or clicked, and the full panel at the
+    // bottom right. Each has a frame of its own, so the card also appears while the panel is open.
+    /** Keeps the card's frame loaded while there is a box, so it opens at once. ✕ turns it off until the next click. */
     let warm = true;
     let at = { x: 0, y: 0 };
     /** Where the clicked box is on the screen, when known. */
     let area = null;
     let state = { status: "off" };
     let shown = "";
-    let frame = null;
-    let ready = false;
-    let slow;
-    /** Height the card asked for; 0 until it did. */
-    let height = 0;
+    const LAYER = 2147483000;
 
     const host = document.createElement("div");
     const root = host.attachShadow({ mode: "closed" });
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(`
         :host { all: initial; }
-        .open, .box { position: fixed; right: 12px; z-index: 2147483000; font: 600 13px system-ui, sans-serif; color: #dde3ec; }
-        .open { bottom: 44px; min-height: 40px; padding: 0 14px; border: 1px solid #6ea8fe; border-radius: 8px; background: #151b26; cursor: pointer; }
-        .box { bottom: 44px; width: min(400px, calc(100vw - 24px)); height: min(720px, calc(100vh - 110px)); display: flex; flex-direction: column;
+        * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        .kt { font: 400 14px/1.45 system-ui, sans-serif; color: #dde3ec; }
+        button { font: inherit; color: inherit; cursor: pointer; }
+        button:focus-visible, textarea:focus-visible, a:focus-visible { outline: 2px solid #6ea8fe; outline-offset: 2px; }
+        /* Left of the icons at the page's right edge. */
+        .stack { position: fixed; right: 56px; bottom: 84px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+        .open, .learn { min-height: 40px; padding: 0 14px; border: 1px solid #6ea8fe; border-radius: 8px; background: #151b26; font-weight: 600; }
+        .learn.big { min-height: 60px; padding: 0 26px; border: 0; border-radius: 12px; background: #f0b04a; color: #1a1306; font-size: 20px; font-weight: 700; animation: glow 1.8s ease-in-out infinite; }
+        @keyframes glow { 50% { box-shadow: 0 0 0 8px #f0b04a33, 0 0 34px #f0b04a99; } }
+        .warn { max-width: 240px; padding: 6px 10px; border-radius: 6px; background: #151b26; color: #f0b04a; font-size: 12px; }
+        .box { position: fixed; right: 12px; bottom: 44px; width: min(400px, calc(100vw - 24px)); height: min(720px, calc(100vh - 110px)); display: flex; flex-direction: column;
           border: 1px solid #2a3344; border-radius: 10px; overflow: hidden; background: #0c1017; box-shadow: 0 12px 40px #000a; }
         .mini { bottom: auto; right: auto; width: min(320px, calc(100vw - 16px)); height: 300px; max-height: calc(100vh - 16px); }
         .mini .bar button { height: 32px; }
         .busy { opacity: .35; pointer-events: none; }
-        .bar { display: flex; align-items: center; justify-content: space-between; padding-left: 12px; background: #151b26; }
-        .bar button { width: 40px; height: 40px; border: 0; background: none; color: inherit; font-size: 16px; cursor: pointer; }
-        button:focus-visible { outline: 2px solid #6ea8fe; outline-offset: -2px; }
-        .note { padding: 14px; font-weight: 400; line-height: 1.5; }
+        .bar { display: flex; align-items: center; justify-content: space-between; padding-left: 12px; background: #151b26; font-weight: 600; font-size: 13px; }
+        .bar button { width: 40px; height: 40px; border: 0; background: none; font-size: 16px; }
+        .note { padding: 14px; line-height: 1.5; }
         .note a { color: #6ea8fe; }
         iframe { flex: 1; border: 0; width: 100%; }
-        [hidden] { display: none !important; }
+
+        .add { position: fixed; height: 28px; padding: 0 10px; border: 1px solid #f0b04a88; border-radius: 6px; background: #1d1a12; color: #f0b04a; font-size: 13px; font-weight: 600; white-space: nowrap; }
+        .add:hover { background: #2b2414; }
+        .add.on { border-color: #2ebd8588; background: #10221b; color: #2ebd85; }
+        .stack .add { position: static; height: 40px; }
+
+        .mark { position: fixed; left: 0; top: 0; width: 24px; height: 24px; padding: 0; border: 2px solid #1a1306; border-radius: 50%; background: #f7c948; color: #1a1306; font: 800 15px/20px system-ui, sans-serif; text-align: center; box-shadow: 0 0 10px 2px #f7c94899; }
+        .mark:hover, .mark.on { box-shadow: 0 0 18px 6px #f7c948cc; }
+        .mark.past { background: #b8983f; box-shadow: 0 0 6px 1px #f7c94855; }
+        .mark small { position: absolute; right: -8px; top: -8px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #dde3ec; color: #10151d; font: 700 11px/16px system-ui, sans-serif; }
+
+        .pop { position: fixed; width: min(340px, calc(100vw - 16px)); max-height: min(420px, calc(100vh - 90px)); overflow-y: auto; padding: 14px; border: 1px solid #f0b04a88; border-radius: 10px; background: #0f151f; box-shadow: 0 12px 40px #000c; }
+        .item + .item { margin-top: 12px; padding-top: 12px; border-top: 1px solid #242e3c; }
+        .when { color: #8d99ab; font-size: 12px; }
+        .title { display: block; margin: 4px 0 8px; padding: 0; border: 0; background: none; text-align: left; font-size: 15px; font-weight: 600; line-height: 1.35; }
+        .title:hover { text-decoration: underline; }
+        .tag { display: inline-block; padding: 2px 8px; border-radius: 5px; font-size: 12px; font-weight: 700; }
+        .up { background: #2ebd8526; color: #2ebd85; } .down { background: #f6465d26; color: #ff7085; }
+        .neutral { background: #8d99ab26; color: #b4bfce; } .open-tag { background: #f0b04a26; color: #f0b04a; }
+        .pop p { margin: 8px 0 0; }
+        table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+        th { color: #8d99ab; font-weight: 400; text-align: right; } th:first-child, td:first-child { text-align: left; }
+        td { padding: 4px 0; text-align: right; border-top: 1px solid #242e3c; } td.now { font-weight: 700; }
+        .ask { margin-top: 10px; padding: 10px; border-radius: 8px; background: #1c2430; }
+        .ask div { display: flex; gap: 8px; margin-top: 8px; }
+        .btn { min-height: 38px; padding: 0 14px; border: 0; border-radius: 8px; background: #26313f; font-weight: 600; }
+        a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+        .btn.main { background: #6ea8fe; color: #08101c; }
+        .faint { color: #8d99ab; font-size: 12px; }
+
+        .guide { position: fixed; inset: 0; }
+        .hole { position: fixed; border-radius: 10px; box-shadow: 0 0 0 200vmax #04070cd9; transition: all .55s cubic-bezier(.4, 0, .2, 1); }
+        .hole.lit { outline: 3px solid #f7c948; outline-offset: 2px; }
+        .arrow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+        .arrow path { fill: none; stroke: #f7c948; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+        .arrow .line { stroke-dasharray: 1; animation: trace .6s .45s ease-out both; }
+        .arrow .tip { animation: appear .2s 1s both; }
+        @keyframes trace { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+        @keyframes appear { from { opacity: 0; } }
+        .talk { position: fixed; width: min(400px, calc(100vw - 24px)); max-height: calc(100vh - 84px); overflow-y: auto; padding: 20px; border-radius: 14px; background: #f4f6fa; color: #10151d; box-shadow: 0 18px 60px #000c; animation: rise .4s .15s ease-out both; }
+        @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+        .talk h2 { margin: 0 0 8px; font-size: 22px; line-height: 1.25; }
+        .talk p { margin: 8px 0 0; font-size: 16px; line-height: 1.5; }
+        .talk ul { margin: 10px 0 0; padding: 0; list-style: none; font-size: 16px; }
+        .talk li { padding: 5px 0; }
+        .talk .btn { background: #dfe5ee; color: #10151d; } .talk .btn.main { background: #1f6feb; color: #fff; }
+        .nav { position: fixed; left: 0; right: 0; bottom: 8px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding: 0 16px; pointer-events: none; }
+        .nav button { min-height: 42px; padding: 0 20px; border: 2px solid #f4f6fa; border-radius: 21px; background: #10151d; color: #f4f6fa; font-size: 16px; font-weight: 700; pointer-events: auto; }
+        .nav .next { justify-self: end; border-color: #f7c948; background: #f7c948; color: #1a1306; }
+        .nav .back { justify-self: start; }
+        .nav .end { min-height: 34px; padding: 0 16px; border-width: 1px; font-size: 14px; font-weight: 600; }
+        .choice { display: flex; align-items: center; gap: 10px; min-height: 42px; margin-top: 8px; padding: 0 12px; border: 2px solid #cdd5e1; border-radius: 9px; font-size: 16px; cursor: pointer; }
+        .choice:has(:checked) { border-color: #1f6feb; background: #e6efff; }
+        .choice input { width: 18px; height: 18px; accent-color: #1f6feb; }
+        @media (max-height: 720px) { .talk { padding: 14px 18px; } .choice { min-height: 34px; margin-top: 6px; } .talk p { margin-top: 6px; font-size: 15px; } }
+        textarea { width: 100%; min-height: 56px; margin-top: 6px; padding: 10px; border: 2px solid #cdd5e1; border-radius: 9px; background: #fff; color: #10151d; font: inherit; font-size: 15px; resize: vertical; }
+
+        .scene { position: fixed; pointer-events: none; }
+        .scene > * { position: absolute; }
+        .sample { padding: 2px 8px; border-radius: 5px; background: #10151d; color: #8d99ab; font-size: 12px; }
+        .win, .lose { left: 34%; width: 32%; }
+        .win { bottom: 50%; height: 34%; background: #2ebd8540; border: 1px solid #2ebd85; animation: growUp 6s infinite both; transform-origin: bottom left; }
+        .lose { top: 50%; height: 20%; background: #f6465d40; border: 1px solid #f6465d; animation: growUp 6s infinite both; transform-origin: top left; }
+        @keyframes growUp { 0%, 12% { transform: scale(0); } 38%, 100% { transform: none; } }
+        .hand { width: 30px; height: 30px; margin: -3px 0 0 -8px; filter: drop-shadow(0 2px 3px #000); }
+        .hand.draws { animation: draws 6s infinite both; }
+        @keyframes draws { 0% { left: 10%; top: 85%; } 12% { left: 34%; top: 50%; } 38%, 100% { left: 66%; top: 17%; } }
+        .hand.press { animation: press 5s infinite both; }
+        @keyframes press { 0% { transform: translate(90px, 70px); } 35% { transform: none; } 42% { transform: scale(.8); } 49%, 100% { transform: none; } }
+        .copy { width: 270px; padding: 12px; border: 1px solid #2a3344; border-radius: 10px; background: #0c1017; box-shadow: 0 12px 40px #000a; font-size: 13px; animation: rise .5s .5s ease-out both; }
+        .copy table { margin: 6px 0; } .copy .row { position: relative; height: 40px; margin-top: 8px; font-weight: 700; text-align: center; line-height: 40px; }
+        .copy .row span { position: absolute; inset: 0; border-radius: 6px; }
+        .before { background: #6ea8fe33; color: #6ea8fe; } .after { background: #143528; color: #2ebd85; animation: after 5s infinite both; }
+        @keyframes after { 0%, 44% { opacity: 0; } 50%, 100% { opacity: 1; } }
+        .ring { border: 3px solid #f7c948; border-radius: 9px; animation: ring 1.2s ease-in-out infinite; }
+        @keyframes ring { 50% { transform: scale(1.04); opacity: .5; } }
+        @media (prefers-reduced-motion: reduce) { *, .hole { animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; } }
     `);
     root.adoptedStyleSheets = [sheet];
     root.innerHTML = `
-      <button class="open" hidden>Kripto Takip</button>
-      <section class="box" aria-label="Kripto Takip" hidden>
-        <div class="bar"><span>Kripto Takip</span><button aria-label="Kapat">✕</button></div>
-        <div class="note" role="status" hidden></div>
-      </section>`;
-    const button = root.querySelector(".open");
-    const box = root.querySelector(".box");
-    const note = root.querySelector(".note");
+      <div class="kt">
+        <div class="marks"></div>
+        <button class="add" hidden></button>
+        <div class="stack">
+          <div class="warn" role="status" hidden>Haberler yüklenemedi, yeniden deneniyor.</div>
+          <button class="add spare" hidden></button>
+          <button class="learn">Eğitim</button>
+          <button class="open">Kripto Takip</button>
+        </div>
+        <section class="box full" aria-label="Kripto Takip" hidden></section>
+        <section class="box mini" aria-label="Çizdiğin kutunun kartı" hidden></section>
+        <section class="pop" aria-label="Haber" hidden></section>
+        <div class="guide" role="dialog" aria-modal="true" aria-label="Eklenti eğitimi" hidden></div>
+      </div>`;
+    const $ = (selector) => root.querySelector(selector);
+    host.style.cssText = `all: initial; position: relative; z-index: ${LAYER};`;
+    /** Everything from outside goes in as text, never as HTML. */
+    const el = (tag, className, text, ...children) => {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text) node.textContent = text;
+      node.append(...children);
+      return node;
+    };
+
     const NOTES = {
       off: `Eklenti kurulu ve çalışıyor. Çizimlerini okuyabilmesi için yeni grafiği aç: <a href="https://www.coinglass.com/legend">CoinGlass Legend</a>`,
       loading: "Panel yükleniyor…",
       slow: `Panel açılamadı. İnternetini kontrol et. Reklam engelleyici açıksa CoinGlass için kapatıp sayfayı yenile. Site açılıyor mu, buradan bakabilirsin: <a href="${SITE}" target="_blank" rel="noopener">Kripto Takip</a>`,
     };
-    const say = (key) => {
-      note.hidden = !key;
-      note.innerHTML = key ? NOTES[key] : "";
-    };
 
-    const send = () =>
-      frame?.contentWindow?.postMessage(
-        { type: "state", view: view ?? "mini", ...state },
-        SITE,
-      );
+    /** A window with the site's panel in it. */
+    function makePanel(view, onClose) {
+      const box = $(`.box.${view}`);
+      box.innerHTML = `<div class="bar"><span>Kripto Takip</span><button aria-label="Kapat">✕</button></div><div class="note" role="status" hidden></div>`;
+      const note = box.querySelector(".note");
+      box.querySelector("button").addEventListener("click", onClose);
+      let slow;
+      return {
+        view,
+        box,
+        open: false,
+        frame: null,
+        ready: false,
+        /** Height the card asked for; 0 until it did. */
+        height: 0,
+        say(key) {
+          note.hidden = !key;
+          note.innerHTML = key ? NOTES[key] : "";
+        },
+        send() {
+          this.frame?.contentWindow?.postMessage({ type: "state", view, ...state, list: mine.list, wants: mine.wants }, SITE);
+        },
+        /** `needed` also loads the frame while the window itself is still closed. */
+        draw(needed) {
+          box.hidden = !this.open;
+          if (needed && !this.frame) {
+            this.ready = false;
+            this.say("loading");
+            clearTimeout(slow);
+            slow = setTimeout(() => !this.ready && this.frame && this.say("slow"), 20_000);
+            this.frame = document.createElement("iframe");
+            this.frame.title = "Kripto Takip risk paneli";
+            this.frame.src = `${SITE}/eklenti/panel`;
+            box.append(this.frame);
+          }
+          if (!needed && this.frame) {
+            // Closed means off: nothing keeps running or receiving data.
+            clearTimeout(slow);
+            this.frame.remove();
+            this.frame = null;
+            this.height = 0;
+          }
+        },
+      };
+    }
+    const full = makePanel("full", () => {
+      full.open = false;
+      draw();
+    });
+    const mini = makePanel("mini", () => {
+      warm = mini.open = false;
+      draw();
+    });
+    const send = () => {
+      full.send();
+      mini.send();
+    };
 
     /** Beside the pointer and clear of the box itself, so its dots stay in reach; always fully on screen. */
     function place() {
-      if (view !== "mini") {
-        box.style.left = box.style.top = "";
-        return;
-      }
-      const { offsetWidth: w, offsetHeight: h } = box;
+      if (!mini.open) return;
+      const { offsetWidth: w, offsetHeight: h } = mini.box;
+      // The full panel keeps its place at the right.
+      const edge = full.open && innerWidth > 412 + w + 16 ? innerWidth - 412 : innerWidth;
       const before = Math.min(area?.left ?? at.x, at.x) - 24 - w;
       const after = Math.max(area?.right ?? at.x, at.x) + 24;
-      const fits = [before, after].filter((x) => x >= 8 && x + w + 8 <= innerWidth);
+      const fits = [before, after].filter((x) => x >= 8 && x + w + 8 <= edge);
       const gap = (x) => (x === before ? at.x - x - w : x - at.x);
-      const left = fits.sort((a, b) => gap(a) - gap(b))[0] ?? (at.x + 16 + w + 8 <= innerWidth ? at.x + 16 : at.x - 16 - w);
-      box.style.left = `${Math.max(8, Math.min(left, innerWidth - w - 8))}px`;
-      box.style.top = `${Math.max(8, Math.min(at.y - h / 2, innerHeight - h - 8))}px`;
+      const left = fits.sort((a, b) => gap(a) - gap(b))[0] ?? (at.x + 16 + w + 8 <= edge ? at.x + 16 : at.x - 16 - w);
+      mini.box.style.left = `${Math.max(8, Math.min(left, edge - w - 8))}px`;
+      mini.box.style.top = `${Math.max(8, Math.min(at.y - h / 2, innerHeight - h - 8))}px`;
     }
+
+    const usable = () => state.status === "ok";
 
     function draw() {
       // The page may rebuild itself and drop what it does not know.
@@ -224,59 +422,37 @@
       // On other CoinGlass pages the button shows that the extension is installed.
       const off = state.status === "off";
       // The box was deleted, or the chart shows another coin.
-      if (view === "mini" && state.status === "ok" && !state.position) view = null;
-      if (view === "mini" && off) view = null;
-      const mini = view === "mini";
-      button.hidden = view === "full";
-      box.hidden = !view;
-      box.classList.toggle("mini", mini);
-      box.style.height = off ? "auto" : mini && height ? `${height}px` : "";
-      if (off) say("off");
-      const needed = !off && (view || (warm && state.position));
-      if (needed && !frame) {
-        ready = false;
-        say("loading");
-        clearTimeout(slow);
-        slow = setTimeout(() => !ready && frame && say("slow"), 20_000);
-        frame = document.createElement("iframe");
-        frame.title = "Kripto Takip risk paneli";
-        frame.src = `${SITE}/eklenti/panel`;
-        box.append(frame);
-      }
-      if (!needed && frame) {
-        // Closed means off: nothing keeps running or receiving data.
-        clearTimeout(slow);
-        frame.remove();
-        frame = null;
-        height = 0;
-      }
+      if (off || (usable() && !state.position)) mini.open = false;
+      const busy = guide.on;
+      $(".stack").hidden = full.open || busy;
+      $(".learn").hidden = !usable();
+      $(".learn").classList.toggle("big", !mine.learned);
+      if (off) full.say("off");
+      full.box.style.height = off ? "auto" : "";
+      mini.box.style.height = mini.height ? `${mini.height}px` : "";
+      full.draw(!off && full.open);
+      mini.draw(!off && !busy && (mini.open || (warm && !!state.position)));
+      if (busy) mini.box.hidden = full.box.hidden = true;
       place();
+      placeAdd();
+      radar.want();
     }
 
-    function show(next) {
-      view = next;
+    $(".open").addEventListener("click", () => {
+      full.open = true;
       draw();
       send();
-    }
-
-    button.addEventListener("click", () => {
-      warm = true;
-      show("full");
-    });
-    root.querySelector(".bar button").addEventListener("click", () => {
-      warm = false;
-      show(null);
     });
     window.addEventListener("resize", place);
 
     // While the visitor draws or drags, the card steps aside.
     const onChart = (e) => e.target instanceof HTMLCanvasElement;
-    window.addEventListener("pointerdown", (e) => onChart(e) && box.classList.toggle("busy", view === "mini"), true);
-    window.addEventListener("pointercancel", () => box.classList.remove("busy"), true);
+    window.addEventListener("pointerdown", (e) => onChart(e) && mini.box.classList.add("busy"), true);
+    window.addEventListener("pointercancel", () => mini.box.classList.remove("busy"), true);
     window.addEventListener(
       "pointerup",
       (e) => {
-        box.classList.remove("busy");
+        mini.box.classList.remove("busy");
         if (onChart(e)) at = { x: e.clientX, y: e.clientY };
       },
       true,
@@ -286,31 +462,501 @@
     function post(click) {
       const { hit = null, ...found } = read(click);
       const next = JSON.stringify(found);
-      if (next === shown && host.isConnected && (!click || view === "full")) return;
+      if (next === shown && host.isConnected && !click) return placeAdd();
       shown = next;
       state = found;
-      // A click on a box opens its card; a click elsewhere on the chart puts it away. The full panel stays.
-      if (click && view !== "full") {
-        view = hit ? "mini" : null;
+      // A click on a box opens its card, also beside the full panel; a click elsewhere on the chart puts it away.
+      if (click) {
+        mini.open = !!hit;
         area = hit?.area ?? null;
-        if (view) warm = true;
+        if (hit) warm = true;
       }
       draw();
       send();
     }
 
     window.addEventListener("message", (e) => {
-      if (!frame || e.source !== frame.contentWindow || e.origin !== SITE) return;
-      if (e.data?.type === "ready") {
-        ready = true;
-        say(null);
-        send();
-      } else if (e.data?.type === "size" && Number.isFinite(e.data.height)) {
+      const panel = [full, mini].find((p) => p.frame && e.source === p.frame.contentWindow);
+      if (!panel || e.origin !== SITE || !e.data) return;
+      const { type, height, base, symbol, on, wants } = e.data;
+      const isCoin = (v) => typeof v === "string" && /^[A-Z0-9]{1,30}$/.test(v);
+      if (type === "ready") {
+        panel.ready = true;
+        panel.say(null);
+        panel.send();
+      } else if (type === "size" && panel === mini && Number.isFinite(height)) {
         // The bar above the frame and the borders.
-        height = Math.ceil(e.data.height) + 34;
+        mini.height = Math.ceil(height) + 34;
         draw();
-      } else if (e.data?.type === "full") show("full");
+      } else if (type === "full") {
+        full.open = true;
+        mini.open = false;
+        draw();
+        send();
+      } else if (type === "follow" && isCoin(base)) follow(base, on === true);
+      else if (type === "wants" && Array.isArray(wants)) keep({ wants: WANTS.filter((w) => wants.includes(w)) });
+      else if (type === "coin" && isCoin(symbol) && isCoin(base)) openCoin(symbol, base);
     });
+
+    // "Bu coini listeme ekle": in the coin's box at the right, in a row of its own that this makes below the first
+    // line. CoinGlass has nothing to click there. Without that box it stands above the other buttons.
+    const add = $(".marks + .add");
+    const spare = $(".spare");
+    function placeAdd() {
+      const line = document.querySelector('[class*="SymbolDetail_card"] > [class*="SymbolDetail_sub"]');
+      const base = usable() && /^[A-Z0-9]{1,20}$/.test(state.base) ? state.base : null;
+      let seen = false;
+      if (base && line) {
+        if (line.style.paddingBottom !== "38px") line.style.paddingBottom = "38px";
+        const r = line.getBoundingClientRect();
+        const [x, y] = [r.left, r.bottom - 32];
+        // Scrolled away or behind a window of the page.
+        const under = document.elementsFromPoint(x + 20, y + 14).find((n) => n !== host);
+        seen = r.width > 0 && !!under && (under === line || line.contains(under));
+        add.style.left = `${x}px`;
+        add.style.top = `${y}px`;
+      }
+      add.hidden = !seen || guide.on;
+      spare.hidden = !base || seen;
+      const on = mine.list.includes(base);
+      for (const b of [add, spare]) {
+        const text = on ? `★ ${base} listende, çıkar` : "☆ Bu coini listeme ekle";
+        if (b.textContent !== text) b.textContent = text;
+        b.classList.toggle("on", on);
+        b.setAttribute("aria-pressed", String(on));
+      }
+    }
+    for (const b of [add, spare]) b.addEventListener("click", () => follow(state.base, !mine.list.includes(state.base)));
+    document.addEventListener("scroll", () => placeAdd(), { capture: true, passive: true });
+
+    // Marks under the chart: dates known in advance and news about the visitor's coins.
+    const radar = {
+      marks: [],
+      asked: "",
+      timer: 0,
+      failures: 0,
+      /** Asks again when the coins changed. */
+      want() {
+        const bases = usable() ? [...new Set([state.base, ...mine.list])].filter((b) => /^[A-Z0-9]{1,20}$/.test(b)).sort().join(",") : "";
+        if (!bases || bases === this.asked) return;
+        this.asked = bases;
+        void this.load();
+      },
+      async load() {
+        clearTimeout(this.timer);
+        const asked = this.asked;
+        let wait = 5 * 60_000;
+        try {
+          const res = await fetch(`${SITE}/api/radar?coins=${asked}`, { signal: AbortSignal.timeout(25_000) });
+          if (!res.ok) throw new Error(String(res.status));
+          const list = await res.json();
+          if (asked !== this.asked) return;
+          this.marks = list.filter((m) => isNumber(m?.time) && typeof m.title === "string" && /^https:\/\//.test(m.url));
+          this.failures = 0;
+        } catch {
+          if (asked !== this.asked) return;
+          this.failures++;
+          wait = 30_000;
+        }
+        $(".warn").hidden = this.failures < 2;
+        this.timer = setTimeout(() => this.load(), wait);
+      },
+    };
+
+    const holder = $(".marks");
+    /** What stands under the chart now: { x, y, marks, node }. */
+    let groups = [];
+    let sight = "";
+    let covered = 0;
+    /** Puts the marks on the line above the dates, at the candle or future day they belong to. */
+    function placeMarks(now) {
+      requestAnimationFrame(placeMarks);
+      let next = [];
+      let frame = null;
+      try {
+        if (canvas && usable() && !document.hidden && radar.marks.length && !guide.on) {
+          const { left, top } = canvas.root.getBoundingClientRect();
+          const { viewport, height, axisBottom } = canvas;
+          frame = [left, top, viewport.width, height - axisBottom, viewport.rightIndex, viewport.barSpacing, canvas.interval, radar.asked];
+          const key = `${frame.join()}|${radar.marks.length}|${radar.marks[0]?.id}`;
+          if (key === sight) {
+            // Windows of the page, such as its menus, go over the marks.
+            if (now - covered > 400) {
+              covered = now;
+              for (const g of groups) {
+                const under = document.elementsFromPoint(g.x, g.y).find((n) => n !== host);
+                g.node.style.visibility = under && canvas.root.contains(under) ? "" : "hidden";
+              }
+            }
+            return;
+          }
+          sight = key;
+          const y = top + height - axisBottom;
+          for (const mark of radar.marks) {
+            const index = canvas.indexAtTime(mark.time);
+            const x = index === null ? NaN : left + viewport.xOf(Math.floor(index + 1e-6));
+            if (!(x > left + 8 && x < left + viewport.width - 8)) continue;
+            const near = next.at(-1);
+            if (near && x - near.x < 26) near.marks.push(mark);
+            else next.push({ x, y, marks: [mark] });
+          }
+        } else sight = "";
+      } catch {
+        // The page has changed: no marks is better than marks in the wrong place.
+        next = [];
+        sight = "";
+      }
+      if (!next.length && !groups.length) return;
+      covered = 0;
+      while (holder.children.length > next.length) holder.lastChild.remove();
+      groups = next.map((g, i) => {
+        const node = holder.children[i] ?? holder.appendChild(newMark());
+        const coming = g.marks.some((m) => m.time > Date.now());
+        node.className = `mark${coming ? "" : " past"}${pop.group && pop.has(g) ? " on" : ""}`;
+        node.style.transform = `translate(${g.x - 12}px, ${g.y - 12}px)`;
+        node.replaceChildren("!", ...(g.marks.length > 1 ? [el("small", "", String(g.marks.length))] : []));
+        node.setAttribute("aria-label", g.marks.length > 1 ? `${g.marks.length} haber` : g.marks[0].title);
+        return Object.assign(g, { node });
+      });
+      if (pop.group) {
+        const same = groups.find((g) => pop.has(g));
+        if (same) pop.move(same);
+        else pop.close();
+      }
+    }
+
+    function newMark() {
+      const node = el("button", "mark");
+      const group = () => groups.find((g) => g.node === node);
+      node.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && pop.show(group(), false));
+      node.addEventListener("pointerleave", () => pop.leave());
+      node.addEventListener("click", () => pop.show(group(), true));
+      return node;
+    }
+
+    const HOUR = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "long", weekday: "long", hour: "2-digit", minute: "2-digit" });
+    const DATE = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "long", weekday: "long" });
+    const EFFECT = { up: ["Yükseltebilir", "up"], down: ["Düşürebilir", "down"], neutral: ["Nötr", "neutral"], unread: ["Henüz yorumlanmadı", "neutral"], open: ["Sonuca göre değişir", "open-tag"] };
+
+    /** One piece of news. Its source opens only after a question, because it leaves CoinGlass. */
+    function item(mark) {
+      const [label, tone] = EFFECT[mark.effect] ?? EFFECT.neutral;
+      const title = el("button", "title", mark.title);
+      const node = el("div", "item", "", el("div", "when", (mark.allDay ? DATE : HOUR).format(mark.time)), title, el("span", `tag ${tone}`, label));
+      if (Array.isArray(mark.figures) && mark.figures.length) {
+        const row = (tag, cells) => el("tr", "", "", ...cells.map(([text, c]) => el(tag, c, text)));
+        node.append(
+          el("table", "", "", row("th", [[" "], ["Önceki"], ["Beklenen"], ["Açıklanan"]]),
+            ...mark.figures.map((f) => row("td", [[f.name], [f.previous ?? "—"], [f.expected ?? "—"], [f.actual ?? (mark.time > Date.now() ? "bekleniyor" : "—"), "now"]]))),
+        );
+      }
+      node.append(el("p", "", mark.note), el("p", "faint", `${mark.source} · ${mark.ai ? "yapay zekâ yorumu, tahmini" : "tahmini"}`));
+      const ask = el("div", "ask");
+      ask.hidden = true;
+      const go = el("a", "btn main", "Evet, kaynağa git");
+      Object.assign(go, { href: mark.url, target: "_blank", rel: "noopener noreferrer" });
+      const no = el("button", "btn", "Hayır");
+      ask.append(el("strong", "", "Haberin kaynağına gitmek istiyor musun?"), el("div", "", "", go, no));
+      node.append(ask);
+      title.addEventListener("click", () => {
+        ask.hidden = false;
+        pop.pinned = true;
+        ask.scrollIntoView({ block: "nearest" });
+        pop.move(pop.group);
+      });
+      no.addEventListener("click", () => (ask.hidden = true));
+      return node;
+    }
+
+    const pop = {
+      node: $(".pop"),
+      group: null,
+      pinned: false,
+      timer: 0,
+      has: (g) => g.marks.some((m) => m.id === pop.group?.marks[0].id),
+      show(group, pinned) {
+        if (!group) return;
+        clearTimeout(this.timer);
+        const same = this.group && this.has(group);
+        this.pinned = pinned || (same && this.pinned);
+        if (!same) {
+          // What is still to come first, then the newest.
+          const now = Date.now();
+          const order = (m) => (m.time > now ? m.time - now : 1e13 + now - m.time);
+          this.node.replaceChildren(...[...group.marks].sort((a, b) => order(a) - order(b)).map(item));
+          this.node.scrollTop = 0;
+        }
+        this.node.hidden = false;
+        this.move(group);
+        groups.forEach((g) => g.node.classList.toggle("on", g === group));
+      },
+      move(group) {
+        this.group = group;
+        const { offsetWidth: w, offsetHeight: h } = this.node;
+        this.node.style.left = `${Math.max(8, Math.min(group.x - w / 2, innerWidth - w - 8))}px`;
+        this.node.style.top = `${Math.max(8, group.y - 18 - h)}px`;
+      },
+      /** Time to move the pointer from the mark to the card. */
+      leave() {
+        clearTimeout(this.timer);
+        if (!this.pinned) this.timer = setTimeout(() => this.close(), 350);
+      },
+      close() {
+        clearTimeout(this.timer);
+        this.node.hidden = true;
+        this.group = null;
+        this.pinned = false;
+        groups.forEach((g) => g.node.classList.remove("on"));
+      },
+    };
+    pop.node.addEventListener("pointerenter", () => clearTimeout(pop.timer));
+    pop.node.addEventListener("pointerleave", () => pop.leave());
+    window.addEventListener("pointerdown", (e) => e.target !== host && pop.group && pop.close(), true);
+    window.addEventListener("keydown", (e) => e.key === "Escape" && pop.group && pop.close(), true);
+
+    // The guide: what this extension does with a drawing, step by step. The place it talks about stays lit.
+    const HAND = `<svg class="hand" viewBox="0 0 24 24"><path d="M5 2l14 11-6.5.8L9 20z" fill="#fff" stroke="#10151d" stroke-width="1.5"/></svg>`;
+    const rectOf = (node) => {
+      const r = node?.getBoundingClientRect();
+      return r && r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight ? r : null;
+    };
+    const plot = () => {
+      const r = rectOf(canvas?.root);
+      return r && { left: r.left, top: r.top, width: canvas.viewport.width, height: canvas.height - canvas.axisBottom };
+    };
+    /** A part of the chart, as shares of its size. */
+    const part = (x, y, w, h) => () => {
+      const p = plot();
+      return p && { left: p.left + p.width * x, top: p.top + p.height * y, width: p.width * w, height: p.height * h };
+    };
+    const TOOL = () => rectOf(document.querySelector('button[aria-label="Long Position"], button[aria-label="Short Position"]'));
+    const CARD = `
+      <div class="copy" style="right:12px;top:50%;margin-top:-105px">
+        <b style="color:#2ebd85">Long</b> · Stop %1,20 · Hedef %2,10
+        <table><tr><th>Stopa değme</th><th>1 saat</th><th>4 saat</th></tr><tr><td>Long</td><td>%12</td><td>%34</td></tr></table>
+        Stopta kayıp: <b style="color:#ff7085">-$13</b>
+        <div class="row"><span class="before">Günlüğe ekle</span>PRESS</div>
+      </div>`;
+    const BOX = `<div class="sample" style="left:8px;bottom:8px">Örnek çizim</div><div class="win" style="STILL"></div><div class="lose" style="STILL"></div>`;
+    const still = BOX.replaceAll("STILL", "animation:none;left:8%;width:30%");
+    const STEPS = [
+      {
+        title: "Eğitime hoş geldin 👋",
+        text: ["Bu eklenti CoinGlass’ın içinde çalışır. Çizimlerini her zamanki gibi burada yaparsın, başka bir siteye gitmene gerek yok.", "Şimdi neyin nerede olduğunu tek tek göstereceğim."],
+      },
+      { title: "Kutunu buradan al", text: ["Long ya da Short kutusunu her zamanki yerinden seç. Burada değişen bir şey yok."], target: TOOL },
+      {
+        title: "Grafiğe çiz, gerisi bizde",
+        text: ["Kutuyu grafiğe koyduğun an eklenti giriş, hedef ve stop fiyatını kendisi okur. Hiçbir şey yazmazsın."],
+        target: part(0.25, 0.15, 0.5, 0.6),
+        scene: BOX.replaceAll("STILL", "") + HAND.replace('"hand"', '"hand draws"'),
+      },
+      {
+        title: "Yanında bu kart açılır",
+        text: ["Çizimi bitirince kart kendiliğinden gelir. Fiyatın stopuna değme ihtimalini ve stopta ne kaybedeceğini gösterir.", "Kart gelmezse çizdiğin kutuya bir kez tıkla."],
+        target: part(0.2, 0.12, 0.6, 0.66),
+        scene: still + CARD.replace("PRESS", ""),
+      },
+      {
+        title: "Tek tuş: Günlüğe ekle",
+        text: ["İşleme girdiysen buna bas. Hedefe mi stopa mı gittiğini eklenti senin yerine izler, bilgisayarın kapalıyken bile.", "Borsada işlem açmaz, sadece not alır."],
+        target: part(0.2, 0.12, 0.6, 0.66),
+        scene: still + CARD.replace("PRESS", `<span class="after">✓ Günlüğe eklendi</span>${HAND.replace('class="hand"', 'class="hand press" style="position:absolute;left:60%;top:22px"')}`),
+      },
+      {
+        title: "Kart hangi çizimde açılır?",
+        list: ["✅ Long kutusu", "✅ Short kutusu", "❌ Trend çizgisi, Fibonacci ve diğerleri"],
+        text: ["Diğer çizimlerini de istediğin gibi yap, onlara karışmaz. Birinde daha kart açılsın istersen Emir’e yazman yeterli."],
+      },
+      {
+        title: "Haberler grafiğin altında",
+        text: ["Sarı ünlem, o gün bir haber ya da açıklama var demek. Grafiği sola kaydırırsan önümüzdeki günleri de görürsün."],
+        target: () => {
+          const p = plot();
+          return p && { left: p.left, top: p.top + p.height - 24, width: p.width, height: 46 };
+        },
+        scene: `<div class="mark" style="position:absolute;left:62%;top:12px">!</div><div class="mark" style="position:absolute;left:80%;top:12px">!</div>`,
+      },
+      {
+        title: "Ünlemin üstüne gel",
+        text: ["Haberi, beklenen rakamı ve coini yükseltebilir mi düşürebilir mi gösterir.", "Başlığa basarsan haberin kaynağına gidebilirsin."],
+        target: part(0.3, 0.3, 0.4, 0.7),
+        scene: `<div class="sample" style="left:8px;top:8px">Örnek haber</div>
+          <div class="copy" style="left:50%;margin-left:-135px;bottom:26px"><span class="when">8 Ocak Cuma 16:30</span><br><b>ABD tarım dışı istihdam</b><br><span class="tag open-tag" style="margin-top:6px">Sonuca göre değişir</span>
+          <table><tr><th>Önceki</th><th>Beklenen</th><th>Açıklanan</th></tr><tr><td>—</td><td>—</td><td>bekleniyor</td></tr></table></div>
+          <div class="mark" style="position:absolute;left:50%;top:auto;bottom:-10px;margin-left:-12px">!</div>${HAND.replace('class="hand"', 'class="hand press" style="left:50%;bottom:-24px"')}`,
+      },
+      {
+        title: "Bu coini listeme ekle",
+        text: ["Takip etmek istediğin coinde buna bas. Sen çıkarana kadar takipte kalır ve o coinin haberleri önüne düşer.", "Çıkarmak için aynı düğmeye bir daha bas."],
+        target: () => {
+          const r = rectOf(document.querySelector('[class*="SymbolDetail_card"] > [class*="SymbolDetail_sub"]'));
+          return r && { left: r.left - 6, top: r.bottom - 38, width: 190, height: 40 };
+        },
+        scene: `<div class="add" style="left:6px;top:6px;line-height:26px">☆ Bu coini listeme ekle</div>`,
+      },
+      {
+        title: "Kripto Takip düğmesi",
+        text: ["Buna basınca büyük panel açılır. Destek ve dirence gelen coinler, haberler, tahmini likidasyon bölgeleri ve günlüğün orada."],
+        target: () => ({ left: innerWidth - 186, top: innerHeight - 130, width: 136, height: 52 }),
+        scene: `<div class="open" style="right:6px;bottom:6px;line-height:38px">Kripto Takip</div>`,
+      },
+      { title: "Hangi coinler sana önerilsin?", question: true },
+    ];
+    const CHOICES = [
+      ["toSupport", "Desteğe yaklaşanlar"],
+      ["toResistance", "Dirence yaklaşanlar"],
+      ["support", "Şu an destekte olanlar"],
+      ["resistance", "Şu an dirençte olanlar"],
+    ];
+
+    const guide = {
+      on: false,
+      step: 0,
+      node: $(".guide"),
+      typed: "",
+      start() {
+        this.on = true;
+        this.step = 0;
+        pop.close();
+        full.open = mini.open = false;
+        this.node.replaceChildren();
+        this.node.hidden = false;
+        draw();
+        this.render();
+      },
+      end() {
+        this.on = false;
+        this.node.hidden = true;
+        this.node.replaceChildren();
+        keep({ learned: true });
+        $(".learn").focus();
+      },
+      go(by) {
+        const next = this.step + by;
+        if (next < 0 || next >= STEPS.length) return;
+        this.step = next;
+        this.render();
+      },
+      render() {
+        const step = STEPS[this.step];
+        const last = this.step === STEPS.length - 1;
+        const spot = step.target?.() ?? null;
+        // Kept between steps, so that the light glides from one place to the next.
+        const hole = this.node.querySelector(".hole") ?? el("div", "hole");
+        hole.classList.toggle("lit", !!spot);
+        const to = spot ?? { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 };
+        const pad = spot ? 4 : 0;
+        Object.assign(hole.style, { left: `${to.left - pad}px`, top: `${to.top - pad}px`, width: `${to.width + 2 * pad}px`, height: `${to.height + 2 * pad}px` });
+
+        const talk = el("div", "talk", "", el("h2", "", step.title));
+        if (step.list) talk.append(el("ul", "", "", ...step.list.map((t) => el("li", "", t))));
+        for (const t of step.text ?? []) talk.append(el("p", "", t));
+        if (step.question) this.ask(talk);
+
+        const nav = el("div", "nav");
+        const [back, end, next] = [el("button", "back", "← Geri"), el("button", "end", "Eğitimi bitir"), el("button", "next", this.step ? "İleri →" : "Başla →")];
+        back.style.visibility = this.step ? "" : "hidden";
+        next.style.visibility = last ? "hidden" : "";
+        back.addEventListener("click", () => this.go(-1));
+        end.addEventListener("click", () => this.end());
+        next.addEventListener("click", () => this.go(1));
+        nav.append(back, end, next);
+
+        const parts = [talk, nav];
+        if (spot && step.scene) {
+          const scene = el("div", "scene");
+          Object.assign(scene.style, { left: `${to.left}px`, top: `${to.top}px`, width: `${to.width}px`, height: `${to.height}px` });
+          // Fixed text of this file, nothing from outside.
+          scene.innerHTML = step.scene;
+          parts.unshift(scene);
+        }
+        for (const n of [...this.node.children]) if (n !== hole) n.remove();
+        if (!hole.isConnected) this.node.append(hole);
+        this.node.append(...parts);
+        this.position(talk, spot);
+        (last ? talk.querySelector("input") : next).focus({ preventScroll: true });
+      },
+      /** The words go where there is room beside the lit place, with an arrow to it. */
+      position(talk, spot) {
+        const { offsetWidth: w, offsetHeight: h } = talk;
+        const floor = innerHeight - 64;
+        const middle = { x: (innerWidth - w) / 2, y: Math.max(8, (floor - h) / 2) };
+        if (!spot) return Object.assign(talk.style, { left: `${middle.x}px`, top: `${middle.y}px` });
+        const [right, bottom] = [spot.left + spot.width, spot.top + spot.height];
+        const gap = 84;
+        const clamp = (v, max) => Math.max(12, Math.min(v, max));
+        const y = clamp(spot.top + spot.height / 2 - h / 2, floor - h);
+        const x = clamp(spot.left + spot.width / 2 - w / 2, innerWidth - w - 12);
+        const places = [
+          { x: right + gap, y, ok: right + gap + w < innerWidth - 8 },
+          { x: spot.left - gap - w, y, ok: spot.left - gap - w > 8 },
+          { x, y: spot.top - gap - h, ok: spot.top - gap - h > 8 },
+          { x, y: bottom + gap, ok: bottom + gap + h < floor },
+        ];
+        // On small screens it may cover part of the picture, but never the buttons.
+        const p = places.find((q) => q.ok) ?? { x: clamp(right + 12, innerWidth - w - 12), y: clamp(8, floor - h) };
+        Object.assign(talk.style, { left: `${p.x}px`, top: `${p.y}px` });
+        if (!p.ok) return;
+        const inside = (v, low, high) => Math.max(low, Math.min(v, high));
+        const side = p.x >= right || p.x + w <= spot.left;
+        const from = side ? { x: p.x >= right ? p.x - 8 : p.x + w + 8, y: p.y + h / 2 } : { x: p.x + w / 2, y: p.y >= bottom ? p.y - 8 : p.y + h + 8 };
+        const to = side
+          ? { x: p.x >= right ? right + 14 : spot.left - 14, y: inside(from.y, spot.top + 6, bottom - 6) }
+          : { x: inside(from.x, spot.left + 6, right - 6), y: p.y >= bottom ? bottom + 14 : spot.top - 14 };
+        const bend = side ? { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - 26 } : { x: Math.min(from.x, to.x) - 26, y: (from.y + to.y) / 2 };
+        const angle = Math.atan2(to.y - bend.y, to.x - bend.x);
+        const wing = (turn) => `${to.x - 16 * Math.cos(angle + turn)} ${to.y - 16 * Math.sin(angle + turn)}`;
+        const holder = el("div");
+        holder.innerHTML = `<svg class="arrow" aria-hidden="true"><path class="line" pathLength="1" d="M${from.x} ${from.y} Q${bend.x} ${bend.y} ${to.x} ${to.y}"/><path class="tip" d="M${wing(0.55)} L${to.x} ${to.y} L${wing(-0.55)}"/></svg>`;
+        this.node.insertBefore(holder.firstChild, talk);
+      },
+      ask(talk) {
+        talk.append(el("p", "", "İstediklerini işaretle, panelde yalnızca onlar çıkar. Sonra oradan değiştirebilirsin."));
+        const boxes = CHOICES.map(([value, label]) => {
+          const input = Object.assign(document.createElement("input"), { type: "checkbox", value, checked: mine.wants.includes(value) });
+          talk.append(el("label", "choice", "", input, el("span", "", label)));
+          return input;
+        });
+        const text = Object.assign(document.createElement("textarea"), { maxLength: 500, value: this.typed, placeholder: "Örneğin: hacmi birden artan coinler" });
+        text.addEventListener("input", () => (this.typed = text.value));
+        const label = el("label", "", "", el("p", "", "Başka bir isteğin varsa yaz:"), text);
+        const save = el("button", "btn main", "Kaydet ve bitir");
+        save.style.marginTop = "10px";
+        talk.append(label, save);
+        save.addEventListener("click", () => {
+          const wish = this.typed.trim();
+          keep({ wants: boxes.filter((b) => b.checked).map((b) => b.value), ...(wish && { wish }) });
+          this.typed = "";
+          void sendWish();
+          this.end();
+          full.open = true;
+          draw();
+          send();
+        });
+      },
+    };
+    $(".learn").addEventListener("click", () => guide.start());
+    window.addEventListener("resize", () => guide.on && guide.render());
+    window.addEventListener(
+      "keydown",
+      (e) => {
+        if (!guide.on) return;
+        // The chart must not react to keys meant for the guide.
+        e.stopPropagation();
+        const typing = root.activeElement?.tagName === "TEXTAREA";
+        if (e.key === "Escape") guide.end();
+        else if (!typing && e.key === "ArrowRight") guide.go(1);
+        else if (!typing && e.key === "ArrowLeft") guide.go(-1);
+        else if (e.key === "Tab") {
+          const all = [...guide.node.querySelectorAll("button, input, textarea")].filter((n) => n.style.visibility !== "hidden");
+          const i = all.indexOf(root.activeElement) + (e.shiftKey ? -1 : 1);
+          all[(i + all.length) % all.length].focus();
+          e.preventDefault();
+        }
+      },
+      true,
+    );
 
     setInterval(() => !document.hidden && post(), 1000);
     // Right after a click or drag on the chart, once the page has handled it itself.
@@ -328,5 +974,7 @@
       true,
     );
     draw();
+    requestAnimationFrame(placeMarks);
+    void sendWish();
   }
 })();

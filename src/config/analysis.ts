@@ -35,7 +35,8 @@ export const LEVELS = {
 } as const;
 
 /** When a coin counts as standing at a level: touches needed, and distance in ATR. */
-export const SCAN = { minTouches: 3, reachAtr: 0.5 } as const;
+/** `nearAtr`: how far a coin that is on its way to a level may still be; `lookback`: candles that show it is on its way. */
+export const SCAN = { minTouches: 3, reachAtr: 0.5, nearAtr: 1.5, lookback: 3 } as const;
 
 export const LIQUIDATION = {
   /** Share of new positions assumed at each leverage. An assumption, not data. */

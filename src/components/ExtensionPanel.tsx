@@ -7,6 +7,7 @@ import { useStore } from "@/lib/store";
 import { useAnalysis } from "@/state/analyses";
 import { connectJournal } from "@/state/journal";
 import { coins, useTicker } from "@/state/market";
+import { watchlist } from "@/state/settings";
 import { useZones } from "@/state/zones";
 import type { AnalysisTimeframe } from "@/lib/analysis";
 import type { Coin } from "@/lib/types";
@@ -16,8 +17,34 @@ import { LearnPanel } from "./Learn";
 import { LevelScan } from "./LevelScan";
 import { NewsPanel } from "./News";
 import { RiskPanel } from "./RiskPanel";
-import { Message } from "./ui";
+import { Message, Panel } from "./ui";
 import { ZonesPanel } from "./ZonesPanel";
+
+/** The coins the visitor follows. The extension keeps the list, so a change is asked of it. */
+function MyList({ list }: { list: string[] }) {
+  return (
+    <Panel title="Listem" note="çıkarana kadar takipte">
+      {list.length ? (
+        <ul className="flex flex-wrap gap-2 p-3">
+          {list.map((base) => (
+            <li key={base} className="flex items-center rounded bg-raised pl-3 text-sm font-semibold">
+              {base}
+              <button
+                aria-label={`${base} listemden çıkar`}
+                onClick={() => window.parent.postMessage({ type: "follow", base, on: false }, COINGLASS)}
+                className="btn-icon"
+              >
+                ✕
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Message>Listen boş. Coini açıp sağdaki “Bu coini listeme ekle” düğmesine bas.</Message>
+      )}
+    </Panel>
+  );
+}
 
 function CoinPart({ coin, state, tf }: { coin: Coin; state: ChartState; tf: AnalysisTimeframe }) {
   const current = useTicker(coin.id)?.price;
@@ -25,7 +52,7 @@ function CoinPart({ coin, state, tf }: { coin: Coin; state: ChartState; tf: Anal
   useAnalysis(coin.id, "15m");
   const { data, error } = useAnalysis(coin.id, tf);
   const bins = useZones(coin.id, data);
-  const { position, tools, lines } = state;
+  const { position, tools, lines, list, wants } = state;
   const mini = state.view === "mini";
   const drawn = useMemo(
     () => position && { ...position, tools, lines, decimals: coin.decimals },
@@ -60,14 +87,20 @@ function CoinPart({ coin, state, tf }: { coin: Coin; state: ChartState; tf: Anal
               : "Grafikte Long veya Short kutusu çiz, fiyatlar kendiliğinden gelsin. Elle de yazabilirsin."}
         </p>
       )}
+      {!mini && <LevelScan wants={wants} />}
+      {!mini && list && (
+        <>
+          <MyList list={list} />
+          {list.some((b) => b !== coin.base) && <NewsPanel />}
+        </>
+      )}
+      {!mini && <NewsPanel key={`news-${coin.id}`} base={coin.base} />}
       {!mini && error && !data && <Message error>Likidasyon bölgeleri yüklenemedi: {error} Yeniden deneniyor.</Message>}
       {!mini && <ZonesPanel coin={coin} bins={bins} current={current ?? data?.price ?? 0} />}
       <RiskPanel key={coin.id} coin={coin} tf={tf} current={current} drawn={drawn} onFull={mini ? openFull : undefined} />
       {!mini && (
         <>
           <LearnPanel key={`${coin.id}-${tf}`} coin={coin} tf={tf} />
-          <LevelScan framed />
-          <NewsPanel key={`news-${coin.id}`} base={coin.base} />
           <JournalPanel coin={coin} />
         </>
       )}
@@ -109,6 +142,11 @@ export function ExtensionPanel() {
       const next = parseState(e.data);
       if (!next) return;
       // Keeps the last coin while the chart is briefly unreadable.
+      // The news of the followed coins comes from the same list as on the site.
+      if (next.list) {
+        const ids = next.list.map((b) => `${b}USDT`);
+        if (ids.join() !== watchlist.get().join()) watchlist.set(ids);
+      }
       setState((old) => (next.symbol || !old ? next : { ...old, status: next.status, position: null }));
     };
     window.addEventListener("message", onMessage);

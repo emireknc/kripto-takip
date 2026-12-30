@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { atLevel, rankSpots } from "./scan";
+import { atLevel, nearLevel, rankSpots, wantOf } from "./scan";
 import type { Zone } from "./levels";
 import type { Candle } from "./types";
 
@@ -25,6 +25,23 @@ it("skips weak and distant levels, and a price squeezed between two", () => {
   expect(at([zone(99.5, 2)], [])).toBeNull();
   expect(at([zone(98)], [])).toBeNull();
   expect(at([zone(99.5)], [zone(100.5)])).toBeNull();
+});
+it("finds a coin on its way to a level, but not one that leaves it", () => {
+  // The price came from `before` to 100 in the last candles.
+  const from = (before: number, supports: Zone[], resistances: Zone[]) =>
+    nearLevel("X", {
+      candles: candles.map((c, i) => (i < 57 ? { ...c, close: before } : c)),
+      levels: { supports, resistances },
+      price: 100,
+      direction: "long",
+    });
+  expect(wantOf(from(100.5, [zone(98)], [])!)).toBe("toSupport");
+  expect(wantOf(from(99.5, [], [zone(102)])!)).toBe("toResistance");
+  expect(from(99.5, [zone(98)], [])).toBeNull();
+  expect(from(100.5, [zone(95)], [])).toBeNull();
+  expect(from(100.5, [zone(98, 2)], [])).toBeNull();
+  // Already there: that is the other list.
+  expect(from(100.5, [zone(99.5)], [])).toBeNull();
 });
 it("puts agreeing coins first", () => {
   const [a, b] = [at([], [zone(100.5, 9)])!, at([zone(99.5)], [])!];
