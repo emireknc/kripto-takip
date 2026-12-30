@@ -169,4 +169,6 @@ python lab/shadow.py backtest <folder> 365   # about 5 minutes
 
 ## Publishing
 
+Every push to `main` publishes. Vercel runs `npm test` before the build (`vercel.json`); when a test fails nothing is published and the old site stays up.
+
 Vercel only accepts a deployment whose commit author is a team member, and this history uses GitHub's private address. So `vercel deploy --prod` runs from a temporary worktree whose last commit carries the Vercel account's address; that commit is never pushed.
