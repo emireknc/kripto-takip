@@ -15,7 +15,7 @@ import manifest from "../../extension/manifest.json";
 import { JournalPanel } from "./Journal";
 import { LearnPanel } from "./Learn";
 import { LevelScan } from "./LevelScan";
-import { NewsPanel } from "./News";
+import { GeneralNews, NewsPanel } from "./News";
 import { RiskPanel } from "./RiskPanel";
 import { Message, Panel } from "./ui";
 import { ZonesPanel } from "./ZonesPanel";
@@ -94,6 +94,7 @@ function CoinPart({ coin, state, tf }: { coin: Coin; state: ChartState; tf: Anal
           {list.some((b) => b !== coin.base) && <NewsPanel />}
         </>
       )}
+      {!mini && <GeneralNews />}
       {!mini && <NewsPanel key={`news-${coin.id}`} base={coin.base} />}
       {!mini && error && !data && <Message error>Likidasyon bölgeleri yüklenemedi: {error} Yeniden deneniyor.</Message>}
       {!mini && <ZonesPanel coin={coin} bins={bins} current={current ?? data?.price ?? 0} />}
@@ -102,6 +103,9 @@ function CoinPart({ coin, state, tf }: { coin: Coin; state: ChartState; tf: Anal
         <>
           <LearnPanel key={`${coin.id}-${tf}`} coin={coin} tf={tf} />
           <JournalPanel coin={coin} />
+          <button onClick={() => window.parent.postMessage({ type: "learn" }, COINGLASS)} className="btn w-full bg-accent/20 text-accent">
+            Eğitime tekrar bak
+          </button>
         </>
       )}
     </>

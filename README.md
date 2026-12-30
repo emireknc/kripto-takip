@@ -66,7 +66,7 @@ npx vercel --prod
 - `app.js` reads the coin, the interval and the visitor's own drawings from CoinGlass Legend's React state. That is not a public interface: a change on their side breaks it, and the panel then says so. It does not read CoinGlass market data; their terms forbid bulk extraction.
 - It shows `/eklenti/panel` in a frame: as a small card beside the pointer when a Long/Short box is drawn or clicked, and as the full panel on request. Each has a frame of its own, so the card also appears while the panel is open.
 - Yellow marks above the date line come from `/api/radar?coins=…` every five minutes: calendar dates up to the end of `events.json` and news about the coin on screen and the followed ones. The followed coins and the choices stay in CoinGlass's local storage under `kripto-takip.v1`.
-- The button for following a coin stands in a row that `app.js` adds inside CoinGlass's coin box, where the page has nothing to click. Without that box it moves to the bottom right.
+- The button for following a coin stands in a row that `app.js` adds inside CoinGlass's coin box, where the page has nothing to click. The panel's button stands beside it. Without that box both move onto the chart: the top right corner, or the bottom right when the chart is narrow and its price line reaches that corner. The guide's button is on the chart until it was opened once; after that it is below the journal in the panel.
 - What someone types at the end of the guide goes to the `wishes` table through `/api/wish`. Until that works it waits in the browser and is sent again on the next visit.
 - `bridge.js` hands the journal code straight to that frame. `app.js` runs inside the CoinGlass page, so it never gets the code.
 - Each saved trade also stores what cannot be found later: the other drawings with their positions, the leverage, the timeframe and the densest liquidation zones. Nothing learns from these yet; that needs a few hundred finished trades.
@@ -82,7 +82,7 @@ Binance is called directly from the visitor's browser, except for the server's l
 - USDT-M futures REST (`fapi.binance.com`): `time`, `exchangeInfo`, `ticker/24hr`, `klines`, `premiumIndex`, `fundingInfo`, `openInterestHist`, `globalLongShortAccountRatio`
 - Futures streams (`wss://fstream.binance.com/market/stream`): klines, mark price, mini tickers, liquidations
 - Spot streams (`wss://stream.binance.com:9443/stream`): klines, mini tickers
-- News RSS, read on the server and cached for 150 seconds: CoinDesk, Cointelegraph, Decrypt, CryptoSlate, The Block, Bitcoin Magazine
+- News RSS, read on the server and cached for 150 seconds: CoinDesk, Cointelegraph, Decrypt, CryptoSlate, The Block, Bitcoin Magazine, the Federal Reserve's announcements, and CNBC Economy and Finance (only headlines about the US economy)
 - News translation, only when the visitor presses the button: MyMemory (`api.mymemory.translated.net`), called from the browser without a key
 - Figures: Forex Factory's export for this week (forecasts and previous values), BLS public API and the Fed's statement page (published values), read on the server without a key
 - AI labels for news, only with a key: Google Gemini, then Groq; news texts are sent, nothing about visitors

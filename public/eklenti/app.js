@@ -214,10 +214,10 @@
         .kt { font: 400 14px/1.45 system-ui, sans-serif; color: #dde3ec; }
         button { font: inherit; color: inherit; cursor: pointer; }
         button:focus-visible, textarea:focus-visible, a:focus-visible { outline: 2px solid #6ea8fe; outline-offset: 2px; }
-        /* Left of the icons at the page's right edge. */
-        .stack { position: fixed; right: 56px; bottom: 84px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-        .open, .learn { min-height: 40px; padding: 0 14px; border: 1px solid #6ea8fe; border-radius: 8px; background: #151b26; font-weight: 600; }
-        .learn.big { min-height: 60px; padding: 0 26px; border: 0; border-radius: 12px; background: #f0b04a; color: #1a1306; font-size: 20px; font-weight: 700; animation: glow 1.8s ease-in-out infinite; }
+        .stack { position: fixed; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+        .open { position: fixed; width: 104px; height: 28px; padding: 0; border: 1px solid #6ea8fe; border-radius: 6px; background: #151b26; color: #cfe0ff; font-size: 13px; font-weight: 600; white-space: nowrap; }
+        .open:hover { background: #1f2a3d; }
+        .learn { min-height: 60px; padding: 0 26px; border: 0; border-radius: 12px; background: #f0b04a; color: #1a1306; font-size: 20px; font-weight: 700; animation: glow 1.8s ease-in-out infinite; }
         @keyframes glow { 50% { box-shadow: 0 0 0 8px #f0b04a33, 0 0 34px #f0b04a99; } }
         .warn { max-width: 240px; padding: 6px 10px; border-radius: 6px; background: #151b26; color: #f0b04a; font-size: 12px; }
         .box { position: fixed; right: 12px; bottom: 44px; width: min(400px, calc(100vw - 24px)); height: min(720px, calc(100vh - 110px)); display: flex; flex-direction: column;
@@ -231,10 +231,9 @@
         .note a { color: #6ea8fe; }
         iframe { flex: 1; border: 0; width: 100%; }
 
-        .add { position: fixed; height: 28px; padding: 0 10px; border: 1px solid #f0b04a88; border-radius: 6px; background: #1d1a12; color: #f0b04a; font-size: 13px; font-weight: 600; white-space: nowrap; }
+        .add { position: fixed; width: 168px; height: 28px; padding: 0; border: 1px solid #f0b04a88; border-radius: 6px; background: #1d1a12; color: #f0b04a; font-size: 13px; font-weight: 600; white-space: nowrap; }
         .add:hover { background: #2b2414; }
         .add.on { border-color: #2ebd8588; background: #10221b; color: #2ebd85; }
-        .stack .add { position: static; height: 40px; }
 
         .mark { position: fixed; left: 0; top: 0; width: 24px; height: 24px; padding: 0; border: 2px solid #1a1306; border-radius: 50%; background: #f7c948; color: #1a1306; font: 800 15px/20px system-ui, sans-serif; text-align: center; box-shadow: 0 0 10px 2px #f7c94899; }
         .mark:hover, .mark.on { box-shadow: 0 0 18px 6px #f7c948cc; }
@@ -313,11 +312,10 @@
       <div class="kt">
         <div class="marks"></div>
         <button class="add" hidden></button>
+        <button class="open">Kripto Takip</button>
         <div class="stack">
           <div class="warn" role="status" hidden>Haberler yüklenemedi, yeniden deneniyor.</div>
-          <button class="add spare" hidden></button>
           <button class="learn">Eğitim</button>
-          <button class="open">Kripto Takip</button>
         </div>
         <section class="box full" aria-label="Kripto Takip" hidden></section>
         <section class="box mini" aria-label="Çizdiğin kutunun kartı" hidden></section>
@@ -424,9 +422,8 @@
       // The box was deleted, or the chart shows another coin.
       if (off || (usable() && !state.position)) mini.open = false;
       const busy = guide.on;
-      $(".stack").hidden = full.open || busy;
-      $(".learn").hidden = !usable();
-      $(".learn").classList.toggle("big", !mine.learned);
+      // Once opened, the guide is found below the journal in the panel.
+      $(".learn").hidden = mine.learned;
       if (off) full.say("off");
       full.box.style.height = off ? "auto" : "";
       mini.box.style.height = mini.height ? `${mini.height}px` : "";
@@ -493,7 +490,8 @@
         mini.open = false;
         draw();
         send();
-      } else if (type === "follow" && isCoin(base)) follow(base, on === true);
+      } else if (type === "learn") guide.start();
+      else if (type === "follow" && isCoin(base)) follow(base, on === true);
       else if (type === "wants" && Array.isArray(wants)) keep({ wants: WANTS.filter((w) => wants.includes(w)) });
       else if (type === "coin" && isCoin(symbol) && isCoin(base)) openCoin(symbol, base);
     });
@@ -501,32 +499,56 @@
     // "Bu coini listeme ekle": in the coin's box at the right, in a row of its own that this makes below the first
     // line. CoinGlass has nothing to click there. Without that box it stands above the other buttons.
     const add = $(".marks + .add");
-    const spare = $(".spare");
-    function placeAdd() {
-      const line = document.querySelector('[class*="SymbolDetail_card"] > [class*="SymbolDetail_sub"]');
-      const base = usable() && /^[A-Z0-9]{1,20}$/.test(state.base) ? state.base : null;
-      let seen = false;
-      if (base && line) {
+    const opener = $(".open");
+    const [ADD, OPEN, GAP] = [168, 104, 6];
+    const coinLine = () => document.querySelector('[class*="SymbolDetail_card"] > [class*="SymbolDetail_sub"]');
+    /** The chart's first lines hold its prices. They reach the right side on a narrow chart, so there the buttons go below. */
+    const isWide = (p) => p.width >= 900;
+    /** Where the two buttons stand: beside each other in the row below the coin's first line, or else on the chart. */
+    function rowSpot() {
+      const line = coinLine();
+      if (line) {
         if (line.style.paddingBottom !== "38px") line.style.paddingBottom = "38px";
         const r = line.getBoundingClientRect();
         const [x, y] = [r.left, r.bottom - 32];
         // Scrolled away or behind a window of the page.
-        const under = document.elementsFromPoint(x + 20, y + 14).find((n) => n !== host);
-        seen = r.width > 0 && !!under && (under === line || line.contains(under));
-        add.style.left = `${x}px`;
-        add.style.top = `${y}px`;
+        const under = document.elementsFromPoint(x + 20, y + 14).find((n) => n !== host && n !== document.documentElement);
+        if (r.width > 0 && under && (under === line || line.contains(under))) return { x, y, inBox: true };
       }
-      add.hidden = !seen || guide.on;
-      spare.hidden = !base || seen;
-      const on = mine.list.includes(base);
-      for (const b of [add, spare]) {
-        const text = on ? `★ ${base} listende, çıkar` : "☆ Bu coini listeme ekle";
-        if (b.textContent !== text) b.textContent = text;
-        b.classList.toggle("on", on);
-        b.setAttribute("aria-pressed", String(on));
-      }
+      const p = usable() ? plot() : null;
+      return p && { x: p.left + p.width - ADD - GAP - OPEN - 12, y: isWide(p) ? p.top + 12 : p.top + p.height - 48, inBox: false };
     }
-    for (const b of [add, spare]) b.addEventListener("click", () => follow(state.base, !mine.list.includes(state.base)));
+    function placeAdd() {
+      const base = usable() && /^[A-Z0-9]{1,20}$/.test(state.base) ? state.base : null;
+      // The page's loading screen or one of its windows covers the chart: nothing of ours goes on top.
+      const p = usable() ? plot() : null;
+      const middle = p && document.elementsFromPoint(p.left + p.width / 2, p.top + p.height / 2).find((n) => n !== host);
+      const busy = guide.on || (!!middle && !canvas.root.contains(middle));
+      const spot = busy ? null : rowSpot();
+      add.hidden = !base || !spot;
+      opener.hidden = busy || full.open;
+      if (spot) {
+        Object.assign(add.style, { left: `${spot.x}px`, top: `${spot.y}px` });
+        Object.assign(opener.style, { left: `${spot.x + ADD + GAP}px`, top: `${spot.y}px`, right: "", bottom: "" });
+      } else Object.assign(opener.style, { left: "", top: "", right: "56px", bottom: "84px" });
+      // The rest stands on the chart, where no number of the page is.
+      const stack = $(".stack");
+      stack.hidden = !p || busy;
+      if (p) {
+        const beside = spot && !spot.inBox ? 38 : 0;
+        Object.assign(stack.style, {
+          right: `${innerWidth - p.left - p.width + 12}px`,
+          top: isWide(p) ? `${p.top + 12 + beside}px` : "",
+          bottom: isWide(p) ? "" : `${innerHeight - p.top - p.height + 20 + beside}px`,
+        });
+      }
+      const on = mine.list.includes(base);
+      const text = on ? "★ Listende, çıkar" : "☆ Bu coini listeme ekle";
+      if (add.textContent !== text) add.textContent = text;
+      add.classList.toggle("on", on);
+      add.setAttribute("aria-pressed", String(on));
+    }
+    add.addEventListener("click", () => follow(state.base, !mine.list.includes(state.base)));
     document.addEventListener("scroll", () => placeAdd(), { capture: true, passive: true });
 
     // Marks under the chart: dates known in advance and news about the visitor's coins.
@@ -790,16 +812,19 @@
         title: "Bu coini listeme ekle",
         text: ["Takip etmek istediğin coinde buna bas. Sen çıkarana kadar takipte kalır ve o coinin haberleri önüne düşer.", "Çıkarmak için aynı düğmeye bir daha bas."],
         target: () => {
-          const r = rectOf(document.querySelector('[class*="SymbolDetail_card"] > [class*="SymbolDetail_sub"]'));
-          return r && { left: r.left - 6, top: r.bottom - 38, width: 190, height: 40 };
+          const spot = rowSpot();
+          return spot && { left: spot.x - 6, top: spot.y - 6, width: ADD + 12, height: 40 };
         },
-        scene: `<div class="add" style="left:6px;top:6px;line-height:26px">☆ Bu coini listeme ekle</div>`,
+        scene: `<div class="add" style="position:absolute;left:6px;top:6px;line-height:26px;text-align:center">☆ Bu coini listeme ekle</div>`,
       },
       {
         title: "Kripto Takip düğmesi",
         text: ["Buna basınca büyük panel açılır. Destek ve dirence gelen coinler, haberler, tahmini likidasyon bölgeleri ve günlüğün orada."],
-        target: () => ({ left: innerWidth - 186, top: innerHeight - 130, width: 136, height: 52 }),
-        scene: `<div class="open" style="right:6px;bottom:6px;line-height:38px">Kripto Takip</div>`,
+        target: () => {
+          const spot = rowSpot();
+          return spot && { left: spot.x + ADD + GAP - 6, top: spot.y - 6, width: OPEN + 12, height: 40 };
+        },
+        scene: `<div class="open" style="position:absolute;left:6px;top:6px;line-height:26px;text-align:center">Kripto Takip</div>`,
       },
       { title: "Hangi coinler sana önerilsin?", question: true },
     ];
@@ -820,6 +845,7 @@
         this.step = 0;
         pop.close();
         full.open = mini.open = false;
+        keep({ learned: true });
         this.node.replaceChildren();
         this.node.hidden = false;
         draw();
@@ -829,8 +855,9 @@
         this.on = false;
         this.node.hidden = true;
         this.node.replaceChildren();
-        keep({ learned: true });
-        $(".learn").focus();
+        draw();
+        send();
+        opener.focus();
       },
       go(by) {
         const next = this.step + by;
@@ -923,7 +950,7 @@
         const label = el("label", "", "", el("p", "", "Başka bir isteğin varsa yaz:"), text);
         const save = el("button", "btn main", "Kaydet ve bitir");
         save.style.marginTop = "10px";
-        talk.append(label, save);
+        talk.append(label, save, el("p", "", "Eğitime tekrar bakmak istersen: Kripto Takip’i aç, en altta işlem günlüğünün altında."));
         save.addEventListener("click", () => {
           const wish = this.typed.trim();
           keep({ wants: boxes.filter((b) => b.checked).map((b) => b.value), ...(wish && { wish }) });

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { figuresOf, readFed, readLabor, surprise, type WeekEntry } from "./figures";
+import { isGeneral } from "./news/general";
 import { namedDay, parseLabels } from "./news/labels";
 import type { NewsItem, RawNews } from "./news/types";
 import { newsMarks, releaseMarks } from "./radar";
@@ -58,6 +59,18 @@ describe("marks under the chart", () => {
     expect(marks.find((m) => m.id === "Solana ETF approved")?.effect).toBe("unread");
     expect(newsMarks([n("Solana bridge hacked", { sentiment: "neutral" })], ["SOL"], now)[0].effect).toBe("down");
     expect(marks.find((m) => m.id === "Solana unlock")).toMatchObject({ time: now + 5 * 86_400_000, allDay: true });
+  });
+  it("keeps news on the day it is about, before and after that day", () => {
+    const [now, day] = [JOBS, 86_400_000];
+    const n = (published: number, when: number): NewsItem => ({ title: "SOL upgrade", summary: "", source: "s", url: "u", time: now - published * day, sentiment: "up", ai: { title: "t", reason: "r", impact: 2, when: now + when * day } });
+    // Published long ago, still to come; and just past.
+    expect(newsMarks([n(40, 8)], ["SOL"], now)[0].time).toBe(now + 8 * day);
+    expect(newsMarks([n(10, -2)], ["SOL"], now)[0].time).toBe(now - 2 * day);
+    expect(newsMarks([n(30, -9)], ["SOL"], now)).toEqual([]);
+  });
+  it("tells general news from news about one coin", () => {
+    const n = (title: string, impact?: 1 | 2 | 3): NewsItem => ({ title, summary: "", source: "s", url: title, time: 1, sentiment: "up", ...(impact && { ai: { title: "t", reason: "r", impact } }) });
+    expect([n("Fed officials see more rate hikes"), n("Big ruling", 3), n("Solana upgrade", 2), n("Fed fan opinion", 1), n("Solana news")].map(isGeneral)).toEqual([true, true, false, false, false]);
   });
 });
 

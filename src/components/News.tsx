@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { ago } from "@/lib/format";
 import { summarizeDay, type CoinNews } from "@/lib/news/digest";
+import { isGeneral } from "@/lib/news/general";
 import { mentions } from "@/lib/news/match";
 import { googleTranslateUrl, QuotaError, toTurkish } from "@/lib/news/translate";
 import type { NewsItem, Sentiment } from "@/lib/news/types";
@@ -185,6 +186,29 @@ export function NewsPanel({ base }: { base?: string }) {
             <p className="border-t border-line p-3 text-xs text-warn">Şu an ulaşılamayan kaynaklar: {data.failed.join(", ")}</p>
           )}
         </>
+      )}
+    </Panel>
+  );
+}
+
+/** The US economy and what moves the whole market, whatever coins are followed. */
+export function GeneralNews() {
+  const { data, error } = useNews();
+  const now = useNow();
+  const items = useMemo(() => (data?.items ?? []).filter(isGeneral).slice(0, 20), [data]);
+  return (
+    <Panel title="Genel haberler" note="ABD ekonomisi ve tüm piyasa">
+      {error && <Message error>Haberler {data ? "güncellenemedi" : "yüklenemedi"}. Yeniden deneniyor.</Message>}
+      {!data ? (
+        !error && <Message>Haberler yükleniyor…</Message>
+      ) : items.length ? (
+        <ul className="max-h-[70vh] overflow-y-auto">
+          {items.map((n) => (
+            <NewsRow key={n.url} item={n} tags={[]} now={now} />
+          ))}
+        </ul>
+      ) : (
+        <Message>Son üç günde tüm piyasayı ilgilendiren haber bulunamadı.</Message>
       )}
     </Panel>
   );

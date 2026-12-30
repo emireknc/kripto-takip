@@ -54,22 +54,45 @@ export function parseLabels(raw: unknown, items: RawNews[]): Map<string, Label> 
   return labels;
 }
 
+/** What the database keeps. News about a future day is kept whole, because the feeds drop it long before that day. */
+type Stored = Label & { news?: Omit<RawNews, "body"> };
+
 const idOf = (url: string) => createHash("sha256").update(url).digest("hex").slice(0, 32);
 
 let lastRound = 0;
 
 /** Labels stored earlier. Without the database the word list still works. */
-async function stored(): Promise<Map<string, Label>> {
+async function stored(): Promise<Map<string, Stored>> {
   if (!hasAi()) return new Map();
   try {
     const since = new Date(Date.now() - 5 * DAY).toISOString();
     const rows = (await (
       await db(`news_labels?select=id,data&created_at=gt.${since}&order=created_at.desc&limit=1000`)
-    ).json()) as { id: string; data: Label }[];
+    ).json()) as { id: string; data: Stored }[];
     return new Map(rows.map((r) => [r.id, r.data]));
   } catch (e) {
     console.error("News labels:", e);
     return new Map();
+  }
+}
+
+const withLabel = (item: Omit<RawNews, "body">, { sentiment, news, ...ai }: Stored): NewsItem => {
+  void news;
+  return { ...item, sentiment, ai };
+};
+
+/** News about a day from `from` on, also when the feeds no longer carry it. */
+export async function datedNews(from: number): Promise<NewsItem[]> {
+  if (!hasAi()) return [];
+  try {
+    const since = new Date(from - FURTHEST).toISOString();
+    const rows = (await (
+      await db(`news_labels?select=data&data->news=not.is.null&created_at=gt.${since}&order=created_at.desc&limit=1000`)
+    ).json()) as { data: Stored }[];
+    return rows.flatMap(({ data }) => (data.news && data.when && data.when > from ? withLabel(data.news, data) : []));
+  } catch (e) {
+    console.error("Dated news:", e);
+    return [];
   }
 }
 
@@ -89,8 +112,9 @@ export async function labelNews(news: RawNews[]): Promise<{ items: NewsItem[]; p
         pending.push(raw);
         return { ...item, sentiment: await analyzeSentiment(item) };
       }
-      const { sentiment, ...ai } = label;
-      return { ...item, sentiment, ai };
+      // Labelled before such news was kept whole: ask once more.
+      if (label.when && !label.news) pending.push(raw);
+      return withLabel(item, label);
     }),
   );
   return { items, pending };
@@ -107,7 +131,11 @@ export async function labelPending(pending: RawNews[]): Promise<void> {
       .join("\n\n");
     try {
       const labels = await askJson(PROMPT, text, (raw) => parseLabels(raw, batch));
-      const rows = [...labels].map(([url, data]) => ({ id: idOf(url), data }));
+      const rows = [...labels].map(([url, data]) => {
+        const { body, ...news } = batch.find((n) => n.url === url)!;
+        void body;
+        return { id: idOf(url), data: { ...data, ...(data.when && { news }) } satisfies Stored };
+      });
       if (rows.length) await db("news_labels?on_conflict=id", "POST", rows, "resolution=merge-duplicates");
     } catch (e) {
       console.error("News labels:", e);

@@ -1,5 +1,6 @@
 import { EVENTS } from "./events";
 import { figuresOf, loadActual, loadWeek, surprise, type Figure, type WeekEntry } from "./figures";
+import { isGeneral } from "./news/general";
 import { mentions } from "./news/match";
 import type { NewsItem, Sentiment } from "./news/types";
 import { RELEASE_INFO, RELEASES } from "./releases";
@@ -23,8 +24,8 @@ export interface Mark {
 }
 
 const DAY = 86_400_000;
-/** How long a published figure stays, and how long news does. */
-const KEEP = { release: 7 * DAY, news: 3 * DAY };
+/** How long after its day a mark stays: published figures and news about a day, and other news. */
+export const KEEP = { release: 7 * DAY, news: 3 * DAY };
 const MOST_NEWS = 30;
 
 /** Other US dates the weekly calendar calls important. Names it does not know stay in English. */
@@ -42,7 +43,6 @@ const NAMES: [RegExp, string][] = [
   [/^ISM Manufacturing/, "ABD imalat endeksi (ISM)"],
   [/^ISM Services/, "ABD hizmet endeksi (ISM)"],
 ];
-const ECONOMY = /\b(fed|fomc|interest rates?|rate (cut|hike)s?|inflation|cpi|payrolls|jobs report|tariffs?|recession)\b/i;
 
 /**
  * News that published event studies found to move the coin it is about, strongest first (README). `down` where the
@@ -127,17 +127,18 @@ export async function releaseMarks(now: number, week: WeekEntry[], actual = load
 /** News about the given coins, or about the US economy, that can move a price. */
 export function newsMarks(items: NewsItem[], bases: string[], now: number): Mark[] {
   return items
-    .filter((n) => (n.ai?.when ?? 0) > now || n.time > now - KEEP.news)
+    .filter((n) => n.time > now - KEEP.news || (n.ai?.when ?? 0) > now - KEEP.release)
     .filter((n) => (n.ai ? n.ai.impact >= 2 : n.sentiment !== "neutral" || !!eventOf(n)))
     .filter((n) => {
       const text = `${n.title} ${n.summary}`;
-      return n.ai?.impact === 3 || ECONOMY.test(n.title) || bases.some((b) => mentions(b, text));
+      return isGeneral(n) || bases.some((b) => mentions(b, text));
     })
-    .sort((a, b) => (b.ai?.impact ?? 0) - (a.ai?.impact ?? 0) || b.time - a.time)
+    .sort((a, b) => +!!b.ai?.when - +!!a.ai?.when || (b.ai?.impact ?? 0) - (a.ai?.impact ?? 0) || b.time - a.time)
     .slice(0, MOST_NEWS)
     .map((n) => {
       const event = n.ai ? undefined : eventOf(n);
-      const later = n.ai?.when && n.ai.when > now ? n.ai.when : undefined;
+      // News about a day stands on that day, also once it has passed.
+      const later = n.ai?.when;
       return {
         id: n.url,
         time: later ?? n.time,

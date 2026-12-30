@@ -1,14 +1,18 @@
 import { XMLParser } from "fast-xml-parser";
+import { ECONOMY } from "./general";
 import type { RawNews } from "./types";
 
-/** All tested on 2026-12-22. */
-const FEEDS = [
+/** All tested on 2026-12-31. `economy`: the feed has other subjects too, so only its headlines about the economy are taken. */
+const FEEDS: { source: string; url: string; economy?: true }[] = [
   { source: "CoinDesk", url: "https://www.coindesk.com/arc/outboundfeeds/rss/?outputType=xml" },
   { source: "Cointelegraph", url: "https://cointelegraph.com/rss" },
   { source: "Decrypt", url: "https://decrypt.co/feed" },
   { source: "CryptoSlate", url: "https://cryptoslate.com/feed/" },
   { source: "The Block", url: "https://www.theblock.co/rss.xml" },
   { source: "Bitcoin Magazine", url: "https://bitcoinmagazine.com/feed" },
+  { source: "CNBC Ekonomi", url: "https://www.cnbc.com/id/20910258/device/rss/rss.html", economy: true },
+  { source: "CNBC Finans", url: "https://www.cnbc.com/id/10000664/device/rss/rss.html", economy: true },
+  { source: "Fed", url: "https://www.federalreserve.gov/feeds/press_monetary.xml" },
 ];
 
 export const NEWS_CACHE_SECONDS = 150;
@@ -63,14 +67,14 @@ export function parseFeed(xml: string, source: string): RawNews[] {
 
 export async function loadNews(): Promise<{ items: RawNews[]; failed: string[] }> {
   const results = await Promise.allSettled(
-    FEEDS.map(async ({ source, url }) => {
+    FEEDS.map(async ({ source, url, economy }) => {
       const res = await fetch(url, {
         next: { revalidate: NEWS_CACHE_SECONDS },
         signal: AbortSignal.timeout(8_000),
         headers: { accept: "application/rss+xml, application/xml, text/xml" },
       });
       if (!res.ok) throw new Error(`${source}: HTTP ${res.status}`);
-      return parseFeed(await res.text(), source);
+      return parseFeed(await res.text(), source).filter((n) => !economy || ECONOMY.test(n.title));
     }),
   );
   const now = Date.now();
